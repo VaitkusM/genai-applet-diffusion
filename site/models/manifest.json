@@ -1,0 +1,61 @@
+{
+ "meta": {
+  "image_size": 32,
+  "channels": 3,
+  "num_classes": 10,
+  "vocab": [
+   "<pad>",
+   "a",
+   "on",
+   "background",
+   "digit",
+   "thin",
+   "thick",
+   "zero",
+   "one",
+   "two",
+   "three",
+   "four",
+   "five",
+   "six",
+   "seven",
+   "eight",
+   "nine",
+   "red",
+   "green",
+   "blue",
+   "yellow",
+   "purple",
+   "orange",
+   "white",
+   "black"
+  ],
+  "digits": [
+   "zero",
+   "one",
+   "two",
+   "three",
+   "four",
+   "five",
+   "six",
+   "seven",
+   "eight",
+   "nine"
+  ],
+  "max_tokens": 8
+ },
+ "models": {
+  "unet_label": {
+   "arch": "unet",
+   "cond": "label",
+   "schedule": "linear",
+   "pred_type": "v",
+   "files": {
+    "network": "unet_label.onnx"
+   },
+   "null": 10,
+   "t_start": 1.0,
+   "parameters": 2025219
+  }
+ }
+}
