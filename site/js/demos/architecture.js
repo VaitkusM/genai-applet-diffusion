@@ -1,0 +1,499 @@
+// Chapter on architectures: block diagrams of the U-Net and the DiT with the
+// shape of every tensor, for class-label and for text conditioning. Selecting
+// a block shows what it does and its code.
+
+import { language, t as tr } from '../i18n.js';
+import { button, controls, el, select } from '../ui.js';
+
+// Shapes (without the batch axis B) and parameter counts of the models in
+// diffusion/configs.py with their default hyperparameters. These numbers are
+// not computed here: they were printed by forward hooks on every module of
+// build_model(name) for name in unet_label, dit_label, unet_text, dit_text
+// (input x (B, 3, 32, 32), t (B,), label (B,) or tokens (B, 8)) and by
+// sum(p.numel() for p in model.parameters()). Repeat that check and update
+// this table when a hyperparameter changes; the diagram reads everything from it.
+const VERIFIED = {
+  image: [3, 32, 32],
+  time: { features: 128, emb: 128 },          // timestep_embedding -> TimeEmbedding.mlp
+  label: { classes: 10, entries: 11, dim: 128 }, // LabelEmbedding.table: (classes + 1, dim)
+  text: { tokens: 8, dim: 128, depth: 2 },    // TextEncoder: (B, 8) -> (B, 8, 128)
+  unet: {
+    conv_in: [32, 32, 32],
+    down: [ // encoder levels; `pool` is the input of the level after avg_pool2d
+      { res: [32, 32, 32] },
+      { pool: [32, 16, 16], res: [64, 16, 16], attn: [64, 16, 16] },
+      { pool: [64, 8, 8], res: [128, 8, 8], attn: [128, 8, 8] },
+    ],
+    mid: [128, 8, 8], // ResBlock, AttnBlock, ResBlock
+    up: [ // decoder levels in forward order; `cat` is [x, skip], `upsample` the output after interpolate
+      { cat: [256, 8, 8], res: [128, 8, 8], attn: [128, 8, 8], upsample: [128, 16, 16] },
+      { cat: [192, 16, 16], res: [64, 16, 16], attn: [64, 16, 16], upsample: [64, 32, 32] },
+      { cat: [96, 32, 32], res: [32, 32, 32] },
+    ],
+    norm_out: [32, 32, 32],
+    conv_out: [3, 32, 32],
+    groups: 8,
+  },
+  dit: {
+    patch: 4,
+    patches: [64, 48],  // patchify
+    tokens: [64, 128],  // patch_emb + pos_emb; every block without text; after dropping the text tokens
+    joint: [72, 128],   // [image tokens, text tokens]; every block with text
+    text_proj: [8, 128],
+    out: [64, 48],      // proj_out
+    depth: 6, heads: 4, hidden: 512,
+  },
+  parameters: {
+    unet_label: { total: 2025219 },
+    dit_label: { total: 1869104 },
+    unet_text: { total: 2673667, network: 2272643, encoder: 401024 },
+    dit_text: { total: 2285232, network: 1884208, encoder: 401024 },
+  },
+};
+
+// Code listings (names in data/snippets.json) shown for each kind of block.
+const SNIPPETS = {
+  conv_in: ['unet'], resblock: ['resblock'], attnblock: ['attnblock', 'attention'], pool: ['unet'], concat: ['unet'],
+  upsample: ['unet'], norm_out: ['unet'], conv_out: ['unet'],
+  sinusoidal: ['timestep_embedding'], time_mlp: ['time_embedding'], label_emb: ['label_embedding'],
+  text_encoder: ['text_encoder'],
+  patchify: ['patchify'], unpatchify: ['patchify'], patch_emb: ['dit'], text_proj: ['dit'], joint: ['dit'],
+  ditblock: ['ditblock'], self_attn: ['ditblock', 'attention'], mlp: ['ditblock'], slice: ['dit'], final: ['dit'],
+};
+
+const BOX = 30;      // height of a box
+const PITCH = 42;    // distance between rows
+const HEAD = 6;      // length of an arrow head
+const WIDE = 610;    // from this available width on, the conditioning is drawn beside the network
+
+const shape = (dims) => (dims.length ? `(B, ${dims.join(', ')})` : '(B,)');
+const title = (key, vars) => tr(`demo.architecture.node.${key}`, vars);
+
+const SVG = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attrs)) if (value !== null && value !== undefined) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+
+/** The drawing: wires below, boxes above. Coordinates are CSS pixels at the default font size. */
+class Diagram {
+  constructor() {
+    this.wires = svg('g');
+    this.nodes = svg('g');
+    this.blocks = new Map(); // id -> block that can be selected
+    this.width = this.height = 0;
+  }
+
+  cover(x, y) {
+    this.width = Math.max(this.width, x); this.height = Math.max(this.height, y);
+  }
+
+  place(node, x, y, w, h) {
+    this.cover(x + w / 2, y + h / 2);
+    return Object.assign(node, { x, y, left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 });
+  }
+
+  texts(x, y, name, out) {
+    return [svg('text', { class: 'arch-title', x, y: y - 2.5, 'text-anchor': 'middle' }, name),
+      svg('text', { class: 'arch-shape', x, y: y + 10.5, 'text-anchor': 'middle' }, out)];
+  }
+
+  /** A selectable block. `inputs` and `out` are shapes without the batch axis. */
+  block(id, kind, x, y, w, name, out, inputs = null) {
+    const element = svg('g', { class: 'arch-box', tabindex: 0, role: 'button', 'aria-pressed': 'false',
+      'aria-label': `${name} ${shape(out)}`, 'data-id': id },
+    svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: 4 }), ...this.texts(x, y, name, shape(out)));
+    this.nodes.append(element);
+    const node = this.place({ id, kind, name, out, inputs, element }, x, y, w, BOX);
+    this.blocks.set(id, node);
+    return node;
+  }
+
+  /** An input or output of the network: not selectable. */
+  terminal(x, y, w, name, out) {
+    this.nodes.append(svg('g', { class: 'arch-terminal' },
+      svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: BOX / 2 }), ...this.texts(x, y, name, shape(out))));
+    return this.place({ out }, x, y, w, BOX);
+  }
+
+  /** An axis-aligned polyline through `points`, by default with an arrow head at its end. */
+  wire(points, { cond = false, head = true } = {}) {
+    const kind = cond ? ' cond' : '';
+    const [x1, y1] = points[points.length - 1], [x0, y0] = points[points.length - 2];
+    const ux = Math.sign(x1 - x0), uy = Math.sign(y1 - y0);
+    const path = points.map((p) => [...p]);
+    if (head) path[path.length - 1] = [x1 - ux * (HEAD - 1), y1 - uy * (HEAD - 1)];
+    this.wires.append(svg('path', { class: `arch-wire${kind}`, d: `M${path.map((p) => p.join(' ')).join('L')}` }));
+    if (head) {
+      const bx = x1 - ux * HEAD, by = y1 - uy * HEAD, half = 3;
+      this.wires.append(svg('path', { class: `arch-head${kind}`,
+        d: `M${x1} ${y1}L${bx - uy * half} ${by + ux * half}L${bx + uy * half} ${by - ux * half}Z` }));
+    }
+    for (const [x, y] of points) this.cover(x + 4, y + 4);
+  }
+
+  /** From the bottom of `a` to the top of `b` (or upwards if b is above a), at the x of `a` unless given. */
+  link(a, b, { x = a.x, cond = false } = {}) {
+    if (b.y > a.y) this.wire([[x, a.bottom], [x, b.top]], { cond });
+    else this.wire([[x, a.top], [x, b.bottom]], { cond });
+    if (b.inputs === null) b.inputs = [a.out];
+  }
+
+  /** A junction of two wires. */
+  dot(x, y, cond = false) {
+    this.wires.append(svg('circle', { class: `arch-head${cond ? ' cond' : ''}`, cx: x, cy: y, r: 2.2 }));
+  }
+
+  note(x, y, text, anchor = 'start', kind = 'arch-note') {
+    this.nodes.append(svg('text', { class: kind, x, y, 'text-anchor': anchor }, text));
+    this.cover(x + (anchor === 'start' ? 6 * text.length : 0), y);
+  }
+
+  /** The "add" node. */
+  plus(x, y) {
+    this.nodes.append(svg('g', { class: 'arch-plus' }, svg('circle', { cx: x, cy: y, r: 8 }),
+      svg('path', { d: `M${x - 4} ${y}H${x + 4}M${x} ${y - 4}V${y + 4}` })));
+    return this.place({}, x, y, 16, 16);
+  }
+}
+
+/** t -> sinusoidal features -> MLP, as a column starting at row y(0). Returns the MLP block. */
+function timeColumn(d, x, y, w) {
+  const { features, emb } = VERIFIED.time;
+  const t = d.terminal(x, y(0), w, 't', []);
+  const sinusoidal = d.block('sinusoidal', 'sinusoidal', x, y(1), w, title('sinusoidal'), [features]);
+  const mlp = d.block('time_mlp', 'time_mlp', x, y(2), w, 'MLP', [emb]);
+  d.link(t, sinusoidal, { cond: true });
+  d.link(sinusoidal, mlp, { cond: true });
+  return mlp;
+}
+
+const embNote = () => `emb ${shape([VERIFIED.time.emb])}`;
+
+/**
+ * Conditioning vector, drawn above the network (narrow layout): time on the
+ * left, label on the right. `to` is the x up to which the wire that
+ * distributes emb extends. Returns the y of that wire.
+ */
+function conditioningAbove(d, g, hasLabel, to) {
+  const y = (k) => g.top + k * PITCH + BOX / 2;
+  const mlp = timeColumn(d, g.xL, y, g.bw);
+  const channel = mlp.bottom + 14;
+  let x = g.xL;
+  if (hasLabel) {
+    x = g.xR;
+    const label = d.terminal(x, y(0), g.bw, title('label'), []);
+    const table = d.block('label_emb', 'label_emb', x, y(1), g.bw, title('label_emb'), [VERIFIED.label.dim]);
+    const plus = d.plus(x, y(2));
+    d.link(label, table, { cond: true });
+    d.link(table, plus, { cond: true });
+    d.wire([[mlp.right, mlp.y], [plus.left, plus.y]], { cond: true });
+    d.wire([[x, plus.bottom], [x, channel]], { cond: true, head: false });
+    d.note(x + 13, plus.y + 4, embNote());
+  } else {
+    d.wire([[x, mlp.bottom], [x, channel]], { cond: true, head: false });
+    d.note(x + 8, mlp.bottom + 10, embNote());
+  }
+  d.wire([[g.busL, channel], [Math.max(x, to), channel]], { cond: true, head: false });
+  if (x < to) d.dot(x, channel, true);
+  return channel;
+}
+
+/**
+ * Conditioning vector, drawn to the left of the network (wide layout), on the
+ * rows y(0..5) of the network. The wire with emb ends at (busX, y(3)).
+ */
+function conditioningBeside(d, g, hasLabel) {
+  const { x, bw: w, y, busX } = g;
+  const mlp = timeColumn(d, x, y, w);
+  if (hasLabel) {
+    const plus = d.plus(x, y(3));
+    const table = d.block('label_emb', 'label_emb', x, y(4), w, title('label_emb'), [VERIFIED.label.dim]);
+    const label = d.terminal(x, y(5), w, title('label'), []);
+    d.link(mlp, plus, { cond: true });
+    d.link(label, table, { cond: true });
+    d.link(table, plus, { cond: true });
+    d.wire([[plus.right, plus.y], [busX, plus.y]], { cond: true, head: false });
+  } else {
+    d.wire([[x, mlp.bottom], [x, y(3)], [busX, y(3)]], { cond: true, head: false });
+  }
+  d.note(x + 13, y(3) - 5, embNote());
+}
+
+/** tokens -> text encoder at (x, y0) and (x, y1). Returns the encoder block. */
+function textColumn(d, x, y0, y1, w) {
+  const { tokens, dim } = VERIFIED.text;
+  const input = d.terminal(x, y0, w, title('tokens'), [tokens]);
+  const encoder = d.block('text_encoder', 'text_encoder', x, y1, w, title('text_encoder'), [tokens, dim]);
+  d.link(input, encoder, { cond: true });
+  return encoder;
+}
+
+/**
+ * The U-Net: encoder down the left column, bottleneck along the bottom,
+ * decoder up the right column. g: { xL, xc, xR, bw, y, busL, busR, busTop };
+ * `encoder` is the text encoder block or null.
+ */
+function unet(d, g, encoder) {
+  const U = VERIFIED.unet, { xL, xc, xR, bw, y } = g;
+  const levels = U.down.length;
+  const res = (id, x, row, out, w = bw) => d.block(id, 'resblock', x, y(row), w, 'ResBlock', out);
+  const attn = (id, x, row, out, w = bw) => d.block(id, 'attnblock', x, y(row), w, 'AttnBlock', out);
+
+  // Rows 0-2: input and output, the first and the last layers.
+  const left = [d.terminal(xL, y(0), bw, 'xₜ', VERIFIED.image),
+    d.block('conv_in', 'conv_in', xL, y(1), bw, 'conv_in', U.conv_in)];
+  const right = [d.terminal(xR, y(0), bw, title('output'), U.conv_out), // listed from the top down
+    d.block('conv_out', 'conv_out', xR, y(1), bw, 'conv_out', U.conv_out),
+    d.block('norm_out', 'norm_out', xR, y(2), bw, 'GroupNorm, SiLU', U.norm_out)];
+  const skips = [], embLeft = [], embRight = [], context = [];
+  let row = 3;
+  U.down.forEach((down, i) => {
+    const up = U.up[levels - 1 - i]; // the decoder level with the same resolution
+    if (i > 0) {
+      left.push(d.block(`down${i}.pool`, 'pool', xL, y(row), bw, title('pool'), down.pool));
+      right.push(d.block(`up${i}.upsample`, 'upsample', xR, y(row), bw, title('upsample'), up.upsample));
+      row += 1;
+    }
+    const a = res(`down${i}.res`, xL, row, down.res), b = res(`up${i}.res`, xR, row + (up.attn ? 1 : 0), up.res);
+    left.push(a); embLeft.push(a); embRight.push(b);
+    if (down.attn) { left.push(attn(`down${i}.attn`, xL, row + 1, down.attn)); context.push(left[left.length - 1]); }
+    if (up.attn) { right.push(attn(`up${i}.attn`, xR, row, up.attn)); context.push(right[right.length - 1]); }
+    right.push(b);
+    row += Math.max(down.attn ? 2 : 1, up.attn ? 2 : 1);
+    const cat = d.block(`up${i}.concat`, 'concat', xR, y(row), bw, title('concat'), up.cat);
+    right.push(cat);
+    skips.push({ from: left[left.length - 1], cat, row });
+    row += 1;
+  });
+
+  // Bottleneck.
+  const gap = 12, mw = Math.min(110, (g.busR - g.busL - 26 - 2 * gap) / 3), step = Math.max(mw + gap, xc - xL);
+  const mid = [res('mid.res1', xc - step, row, U.mid, mw), attn('mid.attn', xc, row, U.mid, mw),
+    res('mid.res2', xc + step, row, U.mid, mw)];
+
+  // The image path.
+  for (let k = 1; k < left.length; k++) d.link(left[k - 1], left[k]);
+  d.link(left[left.length - 1], mid[0]);
+  d.wire([[mid[0].right, mid[0].y], [mid[1].left, mid[1].y]]); mid[1].inputs = [mid[0].out];
+  d.wire([[mid[1].right, mid[1].y], [mid[2].left, mid[2].y]]); mid[2].inputs = [mid[1].out];
+  d.link(mid[2], right[right.length - 1], { x: xR });
+  for (let k = right.length - 1; k > 0; k--) d.link(right[k], right[k - 1]);
+  for (const { from, cat, row: r } of skips) {
+    d.dot(xL, y(r));
+    d.wire([[xL, y(r)], [cat.left, y(r)]]);
+    d.note(xL + 7, y(r) - 5, title('skip'));
+    cat.inputs = [cat.inputs[0], from.out];
+  }
+
+  // emb: down both sides, into every ResBlock.
+  const bus = (x, blocks, last, edge) => {
+    for (const block of blocks) { d.dot(x, block.y, true); d.wire([[x, block.y], [block[edge], block.y]], { cond: true }); }
+    d.wire([[x, g.busTop], [x, last.y], [last[edge], last.y]], { cond: true });
+  };
+  bus(g.busL, embLeft, mid[0], 'left');
+  bus(g.busR, embRight, mid[2], 'right');
+
+  // Text tokens: down the middle, into every AttnBlock.
+  if (encoder) {
+    for (const block of context) {
+      d.dot(xc, block.y, true);
+      d.wire([[xc, block.y], [block.x < xc ? block.right : block.left, block.y]], { cond: true });
+    }
+    d.wire([[xc, encoder.bottom], [xc, mid[1].top]], { cond: true });
+  }
+}
+
+/**
+ * The DiT as a column at g.xm. With text conditioning the image tokens come
+ * down the column at g.xa and the text tokens down the column at g.xb before
+ * the two sequences are joined. g: { xm, xa, xb, bw, top, busX, busTop }.
+ */
+function dit(d, g, text) {
+  const D = VERIFIED.dit, { xm, bw } = g;
+  let y = g.top + BOX / 2;
+  const chain = [];
+  const add = (node) => { chain.push(node); y += PITCH; return node; };
+  const xi = text ? g.xa : xm;
+
+  add(d.terminal(xi, y, bw, 'xₜ', VERIFIED.image));
+  add(d.block('patchify', 'patchify', xi, y, bw, 'patchify', D.patches));
+  const tokens = add(d.block('patch_emb', 'patch_emb', xi, y, bw, title('patch_emb'), D.tokens));
+  const sequence = text ? D.joint : D.tokens;
+  let joint = null;
+  if (text) {
+    const encoder = textColumn(d, g.xb, chain[0].y, chain[1].y, bw);
+    const projection = d.block('text_proj', 'text_proj', g.xb, tokens.y, bw, title('text_proj'), D.text_proj);
+    d.link(encoder, projection, { cond: true });
+    joint = d.block('joint', 'joint', xm, y, g.xb - g.xa + bw, title('concat'), D.joint, [D.tokens, D.text_proj]);
+    d.wire([[g.xb, projection.bottom], [g.xb, joint.top]], { cond: true });
+  }
+  for (let k = 1; k < chain.length; k++) d.link(chain[k - 1], chain[k]);
+  if (joint) { d.wire([[xi, tokens.bottom], [xi, joint.top]]); add(joint); }
+
+  // The blocks: a frame around the two halves of one block.
+  const frameTop = y - BOX / 2 - 4;
+  y += 16;
+  const attention = add(d.block('self_attn', 'self_attn', xm, y, bw, title('self_attn'), sequence));
+  const mlp = add(d.block('mlp', 'mlp', xm, y, bw, 'MLP', sequence));
+  y += 6;
+  const name = 'DiTBlock';
+  const frame = svg('g', { class: 'arch-box arch-frame', tabindex: 0, role: 'button', 'aria-pressed': 'false', 'aria-label': name, 'data-id': 'ditblock' },
+    svg('rect', { x: xm - bw / 2 - 8, y: frameTop, width: bw + 16, height: mlp.bottom + 8 - frameTop, rx: 4 }),
+    svg('text', { class: 'arch-title', x: xm - bw / 2, y: frameTop + 14 }, name));
+  d.nodes.insertBefore(frame, attention.element);
+  d.note(xm + bw / 2 + 14, (frameTop + mlp.bottom + 8) / 2 + 4, `× ${D.depth}`, 'start', 'arch-title');
+  d.blocks.set('ditblock', { id: 'ditblock', kind: 'ditblock', name, out: sequence, inputs: [sequence], element: frame });
+
+  if (text) add(d.block('slice', 'slice', xm, y, bw, title('slice'), D.tokens));
+  const final = add(d.block('final', 'final', xm, y, bw, title('final'), D.out));
+  add(d.block('unpatchify', 'unpatchify', xm, y, bw, 'unpatchify', VERIFIED.image));
+  add(d.terminal(xm, y, bw, title('output'), VERIFIED.image));
+  for (let k = chain.indexOf(attention); k < chain.length; k++) d.link(chain[k - 1], chain[k], { x: xm });
+
+  // emb: into both halves of every block and into the final layer.
+  for (const block of [attention, mlp]) { d.dot(g.busX, block.y, true); d.wire([[g.busX, block.y], [block.left, block.y]], { cond: true }); }
+  d.wire([[g.busX, g.busTop], [g.busX, final.y], [final.left, final.y]], { cond: true });
+}
+
+/** Build the drawing for one variant. Returns the Diagram; its groups go into an <svg>. */
+function build(arch, cond, wide) {
+  const d = new Diagram(), text = cond === 'text', hasLabel = cond === 'label';
+  if (wide) {
+    const top = arch === 'unet' ? 18 : 6, y = (row) => top + row * PITCH + BOX / 2;
+    const busX = 160, start = busX + 13;
+    conditioningBeside(d, { x: 74, bw: 140, y, busX }, hasLabel);
+    if (arch === 'unet') {
+      d.dot(busX, y(3), true);
+      const bw = 140, middle = text ? 136 : 56;
+      const g = { xL: start + bw / 2, xc: start + bw + middle / 2, xR: start + 1.5 * bw + middle, bw, y,
+        busL: busX, busR: start + 2 * bw + middle + 13, busTop: 7 };
+      d.wire([[busX, g.busTop], [g.busR, g.busTop]], { cond: true, head: false });
+      unet(d, g, text ? textColumn(d, g.xc, y(0), y(1), 112) : null);
+    } else if (text) {
+      dit(d, { xa: start + 66, xm: start + 146, xb: start + 226, bw: 132, top, busX, busTop: y(3) }, true);
+    } else {
+      dit(d, { xm: start + 24 + 75, bw: 150, top, busX, busTop: y(3) }, false);
+    }
+  } else {
+    const g = { xL: 84, xc: 164, xR: 244, bw: 132, busL: 5, busR: 323, top: 4 };
+    const channel = conditioningAbove(d, g, hasLabel, arch === 'unet' ? g.busR : g.busL);
+    let top = channel + 14;
+    if (arch === 'unet') {
+      let encoder = null;
+      if (text) { encoder = textColumn(d, g.xc, top + BOX / 2, top + PITCH + BOX / 2, g.bw); top += 2 * PITCH; }
+      unet(d, { ...g, busTop: channel, y: (row) => top + row * PITCH + BOX / 2 }, encoder);
+    } else {
+      dit(d, { xa: g.xL, xm: g.xc, xb: g.xR, bw: text ? g.bw : 150, top, busX: g.busL, busTop: channel }, text);
+    }
+  }
+  d.width += 4; d.height += 4;
+  return d;
+}
+
+export default {
+  options: {
+    arch: { default: 'unet', values: ['unet', 'dit'] },
+    cond: { default: 'label', values: ['label', 'text'] },
+  },
+
+  mount(body, options) {
+    const state = { ...options, selected: null, wide: null };
+    const holder = el('div', { class: 'arch-scroll' });
+    const parameters = el('div', { class: 'status' });
+    const detail = el('div', { class: 'arch-detail', 'aria-live': 'polite' });
+    let diagram = null;
+
+    const number = (n) => n.toLocaleString(language());
+    // Numbers used in the descriptions, so that the strings do not repeat the table above.
+    const V = VERIFIED, side = V.image[1] / V.dit.patch;
+    const vars = {
+      width: V.unet.conv_in[0], groups: V.unet.groups, features: V.time.features, half: V.time.features / 2,
+      entries: V.label.entries, emb: V.label.dim, tokens: V.text.tokens, layers: V.text.depth, textDim: V.text.dim,
+      side, patches: V.dit.patches[0], patch: V.dit.patch, patchDim: V.dit.patches[1], dim: V.dit.tokens[1],
+      joint: V.dit.joint[0], depth: V.dit.depth, heads: V.dit.heads, hidden: V.dit.hidden,
+    };
+
+    function describe() {
+      const text = state.cond === 'text';
+      let heading, shapes = null, kind;
+      if (state.selected === 'whole') {
+        kind = `whole_${state.arch}`;
+        heading = tr(`demo.architecture.arch.${state.arch}`);
+        shapes = `${shape(V.image)} → ${shape(V.image)}`;
+      } else {
+        const block = diagram.blocks.get(state.selected);
+        if (!block) { detail.replaceChildren(el('p', { class: 'arch-hint' }, tr('demo.architecture.hint'))); return; }
+        kind = block.kind;
+        heading = block.name;
+        shapes = `${(block.inputs ?? []).map(shape).join(' + ')} → ${shape(block.out)}`;
+      }
+      const info = (key) => tr(`demo.architecture.info.${key}`, vars);
+      const extra = text && ['attnblock', 'self_attn', 'whole_unet', 'whole_dit'].includes(kind) ? ` ${info(`${kind}.text`)}` : '';
+      const snippets = state.selected === 'whole' ? [state.arch, ...(text ? ['text_conditioned'] : [])] : SNIPPETS[kind];
+      detail.replaceChildren(
+        el('div', { class: 'arch-heading' }, el('strong', {}, heading), el('span', {}, shapes)),
+        el('p', {}, info(kind) + extra),
+        ...snippets.map((name) => el('gd-code', { snippet: name })));
+    }
+
+    function choose(id) {
+      state.selected = state.selected === id ? null : id;
+      for (const [key, block] of diagram.blocks) block.element.setAttribute('aria-pressed', String(key === state.selected));
+      whole.setAttribute('aria-pressed', String(state.selected === 'whole'));
+      describe();
+    }
+
+    function render() {
+      // The drawing is in CSS pixels at the default root font size and grows with it (presentation mode).
+      const zoom = parseFloat(getComputedStyle(document.documentElement).fontSize) / 17;
+      const wide = holder.clientWidth >= WIDE * zoom;
+      state.wide = wide;
+      diagram = build(state.arch, state.cond, wide);
+      if (!diagram.blocks.has(state.selected) && state.selected !== 'whole') state.selected = null;
+      for (const [id, block] of diagram.blocks) {
+        block.element.setAttribute('aria-pressed', String(id === state.selected));
+        block.element.addEventListener('click', () => choose(id));
+        block.element.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(id); }
+        });
+      }
+      holder.replaceChildren(svg('svg', { class: 'arch-svg', role: 'group', 'aria-label': tr('demo.architecture.aria'),
+        viewBox: `0 0 ${diagram.width} ${diagram.height}`, width: diagram.width * zoom, height: diagram.height * zoom },
+      diagram.wires, diagram.nodes));
+      const p = V.parameters[`${state.arch}_${state.cond}`];
+      parameters.textContent = tr(`demo.architecture.params.${state.cond}`,
+        { total: number(p.total), network: number(p.network ?? 0), encoder: number(p.encoder ?? 0) });
+      whole.setAttribute('aria-pressed', String(state.selected === 'whole'));
+      describe();
+    }
+
+    const whole = button(tr('demo.architecture.whole'), () => choose('whole'));
+    whole.classList.add('arch-whole');
+    const change = (key) => (value) => { state[key] = value; state.selected = null; render(); };
+    const sample = (cond) => svg('svg', { class: 'arch-svg arch-sample', width: 26, height: 8, viewBox: '0 0 26 8', 'aria-hidden': 'true' },
+      svg('path', { class: `arch-wire${cond ? ' cond' : ''}`, d: 'M0 4H26' }));
+
+    body.append(
+      controls(
+        select({ label: tr('demo.architecture.arch'), value: state.arch,
+          options: ['unet', 'dit'].map((k) => [k, tr(`demo.architecture.arch.${k}`)]), onChange: change('arch') }),
+        select({ label: tr('demo.architecture.cond'), value: state.cond,
+          options: ['label', 'text'].map((k) => [k, tr(`demo.architecture.cond.${k}`)]), onChange: change('cond') }),
+        whole),
+      holder,
+      el('div', { class: 'legend' },
+        el('span', {}, sample(false), tr('demo.architecture.legend.main')),
+        el('span', {}, sample(true), tr('demo.architecture.legend.cond'))),
+      parameters,
+      detail);
+
+    render();
+    new ResizeObserver(() => {
+      const zoom = parseFloat(getComputedStyle(document.documentElement).fontSize) / 17;
+      if ((holder.clientWidth >= WIDE * zoom) !== state.wide) render();
+    }).observe(holder);
+  },
+};

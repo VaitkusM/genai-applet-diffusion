@@ -1,1 +1,23 @@
-<h2>image</h2>
+<h2>Image conditioning</h2>
+<p>An image can serve as a condition in several ways, depending on how it relates to the output.</p>
+
+<h3>Spatially aligned conditions: concatenation</h3>
+<p>If the condition is an image of the same size whose pixels correspond to those of the output (a sketch, an edge or depth map, a low-resolution version, an image with a masked region) it can be concatenated to $x_t$ as additional input channels. Nothing else in the network changes.</p>
+<gd-code snippet="image_conditioned"></gd-code>
+<p>The model in the demo was trained with the stroke mask of each digit as a fourth input channel. Colours are not determined by the condition, so different noise gives different colours. Guidance applies as before, with an all-zero image as the null condition.</p>
+<gd-demo name="sketch"></gd-demo>
+<p class="note">The same mechanism is used by inpainting models (input: the masked image and the mask), by super-resolution models (the upsampled low-resolution image) and by instruction-based editing models (the image to be edited). ControlNet adds such a condition to an already trained model: a trainable copy of its encoder processes the condition and adds its feature maps to those of the frozen model (Zhang et al., 2023).</p>
+
+<h3>Without retraining: start from a noised image</h3>
+<p>A trained model can be conditioned on an image without any change to it. SDEdit (Meng et al., 2022) noises the given image to an intermediate time $t_0$ and samples from there. The coarse structure that survives the noise is kept, the rest is generated anew. The start time, usually called strength, sets the trade-off: near 0 the image is returned unchanged, near 1 it is ignored. Combined with a different label or prompt this edits an image.</p>
+<gd-code snippet="sdedit"></gd-code>
+<gd-demo name="sdedit"></gd-demo>
+
+<h3>Without retraining: inpainting</h3>
+<p>To fill a region of an image with an unconditional or label-conditional model, sample as usual, and after every step overwrite the known region with the given image noised to the current level. The model sees a state that is consistent with the known content and completes the rest.</p>
+<gd-code snippet="inpaint"></gd-code>
+<gd-demo name="inpaint"></gd-demo>
+<p class="note">The known region influences the generated one only through the overwritten state, so the two parts can fail to match, more so with few steps or a deterministic sampler. Models trained for inpainting with concatenated mask and image give more coherent results.</p>
+
+<h3>Images as prompts</h3>
+<p>When the condition is not aligned with the output, for example a reference for a subject or a style, it is treated like text: an image encoder turns it into a sequence of tokens, which the network reads through cross-attention (IP-Adapter; Ye et al., 2023) or as additional tokens in the sequence of a transformer.</p>

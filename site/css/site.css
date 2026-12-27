@@ -32,6 +32,7 @@
 :root.present { font-size: 125%; }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { font-size: 17px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--serif); line-height: 1.6; }
 a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
@@ -78,7 +79,7 @@ h2 { font-size: 1.4rem; margin: 4rem 0 0.8rem; padding-top: 1rem; border-top: 1p
 h3 { font-size: 1.05rem; margin: 2.2rem 0 0.5rem; }
 h2 .num { color: var(--ink-3); font-weight: 500; margin-right: 0.5rem; }
 p, ul, ol { margin: 0.8rem 0; }
-main > section > p, main > section > ul, main > section > ol, main > section > h3, main > section > .katex-display { max-width: 42rem; }
+main > section > p, main > section > ul, main > section > ol, main > section > h3, main > section > .katex-display, main > section > table { max-width: 42rem; }
 .lead { color: var(--ink-2); font-size: 1.05rem; }
 li { margin: 0.3rem 0; }
 code { font-family: var(--mono); font-size: 0.82em; background: var(--panel); padding: 0.08em 0.3em; border-radius: 3px; }
@@ -188,3 +189,34 @@ body.embed .demo { border: none; border-radius: 0; }
   width: 100%; font-family: var(--mono); font-size: 0.72rem; color: var(--ink); background: var(--panel);
   border: 1px solid var(--rule); border-radius: 4px; padding: 0.5rem; resize: vertical;
 }
+
+/* ------------------------------ demos: time-embedding and architecture */
+
+.te-canvas { aspect-ratio: 1.75; max-width: 44rem; }
+@media (max-width: 40rem) { .te-canvas { aspect-ratio: 1.15; } }
+
+.arch-scroll { overflow-x: auto; margin-top: 0.8rem; }
+.arch-svg { display: block; margin: 0 auto; }
+.arch-svg text { font-family: var(--sans); font-size: 11px; fill: var(--ink); }
+.arch-svg text.arch-shape, .arch-svg text.arch-note { font-size: 10px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.arch-wire { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+.arch-wire.cond { stroke-dasharray: 4 3; }
+.arch-head { fill: var(--ink-2); stroke: none; }
+.arch-plus circle { fill: var(--bg); stroke: var(--ink-2); stroke-width: 1.2; }
+.arch-plus path { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+.arch-terminal rect { fill: var(--bg); stroke: var(--rule); stroke-width: 1; }
+.arch-box { cursor: pointer; outline: none; }
+.arch-box rect { fill: var(--panel); stroke: var(--ink-3); stroke-width: 1; }
+.arch-box.arch-frame rect { fill: transparent; }
+.arch-box:hover rect { stroke: var(--ink); }
+.arch-box:focus-visible rect { stroke: var(--ink); stroke-width: 2; }
+.arch-box[aria-pressed="true"] rect { stroke: var(--accent); stroke-width: 2; }
+.arch-box[aria-pressed="true"] text.arch-title { font-weight: 650; }
+svg.arch-sample { display: inline-block; vertical-align: middle; margin: 0 0.35em 0 0; }
+.controls button.arch-whole[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.arch-detail { margin-top: 0.6rem; border-top: 1px solid var(--rule); padding-top: 0.6rem; max-width: 46rem; }
+.arch-detail p { margin: 0.3rem 0; line-height: 1.5; }
+.arch-detail .arch-hint { color: var(--ink-2); }
+.arch-heading { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; align-items: baseline; }
+.arch-heading span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.arch-detail gd-code { margin: 0.7rem 0 0; }

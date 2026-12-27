@@ -65,6 +65,7 @@ export default {
     const setTime = (t) => { state.t = t; time.value = t; draw(); };
     // Dragging on the chart moves the cursor.
     chart.canvas.style.cursor = 'ew-resize';
+    chart.canvas.style.touchAction = 'pan-y'; // a horizontal drag moves the cursor instead of scrolling
     chart.canvas.addEventListener('pointerdown', (e) => { chart.canvas.setPointerCapture(e.pointerId); setTime(chart.xAt(e)); });
     chart.canvas.addEventListener('pointermove', (e) => { if (e.buttons) setTime(chart.xAt(e)); });
 

@@ -1,1 +1,38 @@
-<h2>outlook</h2>
+<h2>From here to production models</h2>
+<p>The models on this page have the same structure as current text-to-image systems. The differences are of scale and engineering:</p>
+<ul>
+  <li><strong>Latent space.</strong> Large models do not operate on pixels. A separately trained autoencoder compresses the image, typically by a factor of 8 per side, and the diffusion model is trained on its latents (Rombach et al., 2022). Everything on this page applies unchanged with $x_0$ a latent.</li>
+  <li><strong>Scale.</strong> Billions of parameters and of captioned images instead of millions and tens of thousands; pretrained text encoders with their own billions of parameters.</li>
+  <li><strong>Noise levels.</strong> Higher resolutions need more noise to destroy the same amount of information, so time sampling and sampling steps are shifted towards $t = 1$ (Esser et al., 2024). The EDM framework (Karras et al., 2022) analyses these design choices systematically.</li>
+  <li><strong>Fewer steps.</strong> Higher-order solvers reduce the number of steps to 10–20; distillation trains a student that needs one to four (consistency models and adversarial distillation).</li>
+  <li><strong>Other modalities.</strong> Video, audio and 3D models use the same training objective and samplers on different data representations.</li>
+</ul>
+
+<h3>References</h3>
+<ol class="references">
+  <li>J. Sohl-Dickstein, E. Weiss, N. Maheswaranathan, S. Ganguli. Deep unsupervised learning using nonequilibrium thermodynamics. ICML 2015.</li>
+  <li>J. Ho, A. Jain, P. Abbeel. Denoising diffusion probabilistic models. NeurIPS 2020.</li>
+  <li>J. Song, C. Meng, S. Ermon. Denoising diffusion implicit models. ICLR 2021.</li>
+  <li>Y. Song, J. Sohl-Dickstein, D. P. Kingma, A. Kumar, S. Ermon, B. Poole. Score-based generative modeling through stochastic differential equations. ICLR 2021.</li>
+  <li>A. Nichol, P. Dhariwal. Improved denoising diffusion probabilistic models. ICML 2021.</li>
+  <li>P. Dhariwal, A. Nichol. Diffusion models beat GANs on image synthesis. NeurIPS 2021.</li>
+  <li>D. P. Kingma, T. Salimans, B. Poole, J. Ho. Variational diffusion models. NeurIPS 2021.</li>
+  <li>T. Salimans, J. Ho. Progressive distillation for fast sampling of diffusion models. ICLR 2022.</li>
+  <li>J. Ho, T. Salimans. Classifier-free diffusion guidance. arXiv:2207.12598, 2022.</li>
+  <li>T. Karras, M. Aittala, T. Aila, S. Laine. Elucidating the design space of diffusion-based generative models. NeurIPS 2022.</li>
+  <li>R. Rombach, A. Blattmann, D. Lorenz, P. Esser, B. Ommer. High-resolution image synthesis with latent diffusion models. CVPR 2022.</li>
+  <li>C. Meng, Y. He, Y. Song, J. Song, J. Wu, J.-Y. Zhu, S. Ermon. SDEdit: Guided image synthesis and editing with stochastic differential equations. ICLR 2022.</li>
+  <li>A. Lugmayr, M. Danelljan, A. Romero, F. Yu, R. Timofte, L. Van Gool. RePaint: Inpainting using denoising diffusion probabilistic models. CVPR 2022.</li>
+  <li>Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le. Flow matching for generative modeling. ICLR 2023.</li>
+  <li>X. Liu, C. Gong, Q. Liu. Flow straight and fast: Learning to generate and transfer data with rectified flow. ICLR 2023.</li>
+  <li>M. S. Albergo, E. Vanden-Eijnden. Building normalizing flows with stochastic interpolants. ICLR 2023.</li>
+  <li>W. Peebles, S. Xie. Scalable diffusion models with transformers. ICCV 2023.</li>
+  <li>L. Zhang, A. Rao, M. Agrawala. Adding conditional control to text-to-image diffusion models. ICCV 2023.</li>
+  <li>H. Ye, J. Zhang, S. Liu, X. Han, W. Yang. IP-Adapter: Text compatible image prompt adapter for text-to-image diffusion models. arXiv:2308.06721, 2023.</li>
+  <li>Y. Song, P. Dhariwal, M. Chen, I. Sutskever. Consistency models. ICML 2023.</li>
+  <li>S. Lin, B. Liu, J. Li, X. Yang. Common diffusion noise schedules and sample steps are flawed. WACV 2024.</li>
+  <li>P. Esser, S. Kulal, A. Blattmann, et al. Scaling rectified flow transformers for high-resolution image synthesis. ICML 2024.</li>
+</ol>
+<footer class="site-footer">
+  <p>Code and text: MIT licence. The image models are trained on MNIST (Y. LeCun, C. Cortes, C. J. C. Burges). For teaching and research use.</p>
+</footer>

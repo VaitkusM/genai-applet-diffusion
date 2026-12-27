@@ -46,7 +46,7 @@ function buildToc(content) {
   const toc = document.getElementById('toc');
   const links = [];
   content.querySelectorAll('section[id] > h2').forEach((h2, i) => {
-    if (i > 0) h2.prepend(el('span', { class: 'num' }, String(i)));
+    h2.prepend(el('span', { class: 'num' }, String(i + 1)));
     links.push(el('a', { href: `#${h2.parentElement.id}` }, h2.textContent.replace(/^\d+/, (n) => `${n}  `)));
   });
   toc.replaceChildren(el('ol', {}, ...links.map((a) => el('li', {}, a))));

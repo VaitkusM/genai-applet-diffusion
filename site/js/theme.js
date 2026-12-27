@@ -36,7 +36,7 @@ export function colors() {
   return cache;
 }
 
-/** Call `draw` now and again whenever the theme changes. Returns a function that stops this. */
+/** Call `draw` whenever the theme changes (not immediately). Returns a function that stops this. */
 export function onTheme(draw) {
   window.addEventListener('gd-theme', draw);
   return () => window.removeEventListener('gd-theme', draw);
