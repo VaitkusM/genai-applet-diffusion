@@ -7,11 +7,14 @@
 
 export const TIME_FEATURES = 32;
 
+const FREQUENCIES = Float64Array.from({ length: TIME_FEATURES / 2 },
+  (_, i) => 1000 * Math.exp(-Math.log(10000) * i / (TIME_FEATURES / 2)));
+
 /** Sinusoidal features of t, written into out[offset ...]. Mirror of embed.timestep_embedding. */
 export function timestepEmbedding(t, dim, out, offset) {
   const half = dim / 2;
   for (let i = 0; i < half; i++) {
-    const arg = 1000 * t * Math.exp(-Math.log(10000) * i / half);
+    const arg = t * (dim === TIME_FEATURES ? FREQUENCIES[i] : 1000 * Math.exp(-Math.log(10000) * i / half));
     out[offset + i] = Math.cos(arg);
     out[offset + half + i] = Math.sin(arg);
   }
@@ -21,7 +24,7 @@ const sigmoid = (z) => 1 / (1 + Math.exp(-z));
 
 export class MLP {
   /** `rng` initialises the weights like torch.nn.Linear; omit it to get zeros (before loading weights). */
-  constructor({ numClasses = 0, hidden = 128, layers = 3 } = {}, rng = null) {
+  constructor({ numClasses = 0, hidden = 64, layers = 3 } = {}, rng = null) {
     this.numClasses = numClasses;
     this.nIn = 2 + TIME_FEATURES + numClasses + 1;
     const dims = [this.nIn, ...Array(layers).fill(hidden), 2];
@@ -44,10 +47,13 @@ export class MLP {
   input(x, t, label = null) {
     const n = x.length / 2, d = this.nIn;
     const inp = new Float32Array(n * d);
+    const shared = typeof t === 'number'; // one time for the whole batch: embed it once
+    if (shared) timestepEmbedding(t, TIME_FEATURES, inp, 2);
     for (let i = 0; i < n; i++) {
       inp[i * d] = x[2 * i];
       inp[i * d + 1] = x[2 * i + 1];
-      timestepEmbedding(typeof t === 'number' ? t : t[i], TIME_FEATURES, inp, i * d + 2);
+      if (shared) inp.copyWithin(i * d + 2, 2, 2 + TIME_FEATURES);
+      else timestepEmbedding(t[i], TIME_FEATURES, inp, i * d + 2);
       const c = label === null ? this.numClasses : (typeof label === 'number' ? label : label[i]);
       inp[i * d + 2 + TIME_FEATURES + c] = 1;
     }

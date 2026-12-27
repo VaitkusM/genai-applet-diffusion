@@ -1,0 +1,117 @@
+// The <gd-demo> and <gd-code> custom elements.
+//
+//   <gd-demo name="noising" schedule="cosine"></gd-demo>
+//   <gd-code snippet="add_noise"></gd-code>
+//
+// A demo is a module in js/demos/ that default-exports
+//   { options: { key: { default, values? } }, mount(body, options, context) }
+// `options` documents the attributes the demo understands; attribute values
+// are converted to the type of the default. mount() builds the demo inside
+// `body`. To add a demo, add its module and one line to DEMOS below.
+
+import { language, t } from './i18n.js';
+import { el } from './ui.js';
+
+export const DEMOS = {
+  'noising': () => import('./demos/noising.js'),
+  'snr': () => import('./demos/snr.js'),
+  'posterior': () => import('./demos/posterior.js'),
+  'training-2d': () => import('./demos/training-2d.js'),
+  'sampling-2d': () => import('./demos/sampling-2d.js'),
+  'guidance-2d': () => import('./demos/guidance-2d.js'),
+  'sampling-image': () => import('./demos/sampling-image.js'),
+  'guidance-image': () => import('./demos/guidance-image.js'),
+  'time-embedding': () => import('./demos/time-embedding.js'),
+  'architecture': () => import('./demos/architecture.js'),
+  'arch-compare': () => import('./demos/arch-compare.js'),
+  'text-to-image': () => import('./demos/text-to-image.js'),
+  'sketch': () => import('./demos/sketch.js'),
+  'sdedit': () => import('./demos/sdedit.js'),
+  'inpaint': () => import('./demos/inpaint.js'),
+};
+
+/** Read a demo's options from the element's attributes, with the module's defaults. */
+export function readOptions(element, spec = {}) {
+  const options = {};
+  for (const [key, { default: fallback, values }] of Object.entries(spec)) {
+    const raw = element.getAttribute(key);
+    let value = fallback;
+    if (raw !== null) {
+      if (typeof fallback === 'number') value = Number(raw);
+      else if (typeof fallback === 'boolean') value = raw !== 'false' && raw !== '0';
+      else value = raw;
+      if (Number.isNaN(value) || (values && !values.includes(value))) {
+        console.warn(`gd-demo: ignoring ${key}="${raw}"`);
+        value = fallback;
+      }
+    }
+    options[key] = value;
+  }
+  return options;
+}
+
+class GdDemo extends HTMLElement {
+  connectedCallback() {
+    if (this.observer || this.mounted) return;
+    // Mount only when the demo comes near the viewport: models and canvases cost memory.
+    this.observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { this.observer.disconnect(); this.mount(); }
+    }, { rootMargin: '300px' });
+    this.observer.observe(this);
+  }
+
+  async mount() {
+    if (this.mounted) return;
+    this.mounted = true;
+    const name = this.getAttribute('name');
+    const body = el('div', { class: 'demo-body' });
+    const embedded = document.body.classList.contains('embed');
+    const link = embedded ? null : el('a', {
+      class: 'demo-link', target: '_blank', rel: 'noopener',
+      href: new URL(`../embed.html?demo=${name}&lang=${language()}${this.optionQuery()}`, import.meta.url).href,
+    }, t('ui.open'));
+    this.replaceChildren(el('figure', { class: 'demo' },
+      el('figcaption', {}, el('span', { class: 'demo-title' }, t(`demo.${name}.title`)), link), body));
+    try {
+      if (!DEMOS[name]) throw new Error(`unknown demo "${name}"`);
+      const module = (await DEMOS[name]()).default;
+      await module.mount(body, readOptions(this, module.options), {});
+      this.dispatchEvent(new CustomEvent('gd-mounted', { bubbles: true }));
+    } catch (error) {
+      console.error(error);
+      body.replaceChildren(el('div', { class: 'demo-error' }, `${t('ui.error')}: ${error.message}`));
+    }
+  }
+
+  optionQuery() {
+    return [...this.attributes].filter((a) => a.name !== 'name' && a.name !== 'class' && a.name !== 'style')
+      .map((a) => `&${encodeURIComponent(a.name)}=${encodeURIComponent(a.value)}`).join('');
+  }
+}
+
+let snippets = null;
+const REPOSITORY = 'https://github.com/VaitkusM/genai-applet-diffusion';
+
+class GdCode extends HTMLElement {
+  async connectedCallback() {
+    if (this.rendered) return;
+    this.rendered = true;
+    snippets ??= fetch(new URL('../data/snippets.json', import.meta.url)).then((r) => r.json());
+    const [all, { default: hljs }, { default: python }] = await Promise.all([
+      snippets, import('../vendor/highlight/core.min.js'), import('../vendor/highlight/python.min.js'),
+    ]);
+    if (!hljs.getLanguage('python')) hljs.registerLanguage('python', python);
+    const name = this.getAttribute('snippet');
+    const snippet = all[name];
+    if (!snippet) { console.error(`gd-code: unknown snippet "${name}"`); return; }
+    const code = el('code', { class: 'language-python' });
+    code.innerHTML = hljs.highlight(snippet.code, { language: 'python' }).value;
+    this.replaceChildren(el('div', { class: 'code' },
+      el('div', { class: 'code-head' },
+        el('a', { href: `${REPOSITORY}/blob/main/${snippet.file}#L${snippet.line}`, target: '_blank', rel: 'noopener' }, snippet.file)),
+      el('pre', {}, code)));
+  }
+}
+
+customElements.define('gd-demo', GdDemo);
+customElements.define('gd-code', GdCode);

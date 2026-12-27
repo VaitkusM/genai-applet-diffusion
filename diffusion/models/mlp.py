@@ -16,7 +16,7 @@ class MLP(nn.Module):
     label has num_classes + 1 values; the last one means "no label".
     """
 
-    def __init__(self, num_classes=0, hidden=128, layers=3, time_features=32):
+    def __init__(self, num_classes=0, hidden=64, layers=3, time_features=32):
         super().__init__()
         self.num_classes, self.time_features = num_classes, time_features
         dims = [2 + time_features + num_classes + 1] + [hidden] * layers + [2]

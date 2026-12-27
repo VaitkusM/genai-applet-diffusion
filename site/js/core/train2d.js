@@ -16,7 +16,7 @@ export function sampleTime(kind, rng) {
 export class Trainer2D {
   constructor({
     dataset = 'moons', schedule = 'linear', predType = 'v', timeSampling = 'uniform',
-    conditional = true, pDrop = 0.1, lr = 2e-3, batch = 256, hidden = 128, layers = 3, seed = 0,
+    conditional = true, pDrop = 0.1, lr = 2e-3, batch = 256, hidden = 64, layers = 3, seed = 0,
   } = {}) {
     Object.assign(this, { dataset, predType, timeSampling, conditional, pDrop, batch });
     this.rng = makeRng(seed + 1);

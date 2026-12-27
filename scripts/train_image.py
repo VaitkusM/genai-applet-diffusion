@@ -1,6 +1,6 @@
 """Train one of the image models in diffusion/configs.py on coloured MNIST.
 
-    uv run python scripts/train_image.py unet_label --steps 30000
+    uv run python -m scripts.train_image unet_label --steps 30000
 
 Writes runs/<name>/ema.pt (the averaged weights) and runs/<name>/samples.png.
 """

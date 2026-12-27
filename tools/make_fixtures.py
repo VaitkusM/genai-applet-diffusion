@@ -2,7 +2,7 @@
 Python package, against which tests/test_browser.py checks the JavaScript
 mirror (site/js/core).
 
-    uv run python tools/make_fixtures.py
+    uv run python -m tools.make_fixtures
 """
 
 import json

@@ -1,6 +1,6 @@
 """Train the 2D models that the applet ships as defaults and export their weights.
 
-    uv run python scripts/train_2d.py
+    uv run python -m scripts.train_2d
 
 For every dataset and for two (schedule, prediction type) pairs this writes
 site/models/toy2d/<name>.bin (float32: per layer W (out, in) then b) and a
@@ -41,7 +41,7 @@ def main(steps=12000, batch=512):
                         lr=2e-3, null=classes, p_drop=0.1, log_every=4000)
             export_weights(ema, OUT / f"{name}.bin")
             manifest[name] = dict(file=f"{name}.bin", dataset=dataset, schedule=schedule, pred_type=pred_type,
-                                  num_classes=classes, hidden=128, layers=3)
+                                  num_classes=classes, hidden=64, layers=3)
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
