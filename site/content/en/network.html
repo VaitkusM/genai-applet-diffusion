@@ -18,5 +18,5 @@
 <gd-code snippet="dit"></gd-code>
 <gd-demo name="architecture"></gd-demo>
 <h3>Comparison</h3>
-<p>Both models below were trained on the same data with the same loss. Convolutions build in locality and translation equivariance, which helps at small scale; transformers make fewer assumptions and have scaled better with data and parameters. Current large text-to-image and video models are transformers.</p>
+<p>Both models below were trained on the same data with the same loss. At this size and training budget the U-Net gives the cleaner samples; the DiT, which works on 64 tokens of 4×4 pixels, costs about a third as much per evaluation. Convolutions build in locality and translation equivariance, which helps at small scale; transformers make fewer assumptions and have scaled better with data and parameters. Current large text-to-image and video models are transformers.</p>
 <gd-demo name="arch-compare"></gd-demo>
