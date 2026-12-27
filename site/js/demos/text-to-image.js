@@ -14,15 +14,15 @@ import { blank, imageGrid, jobRunner, loadWithStatus } from './image-common.js';
 
 const BATCH = 4;
 
-/** Draw a (side x side) map of non-negative values as accent-coloured opacity, scaled to its maximum. */
+/** Draw a (side x side) map as accent-coloured opacity, stretched from its minimum (transparent) to its maximum (opaque). */
 function drawMap(canvas, values, side) {
   canvas.width = canvas.height = side;
   const ctx = canvas.getContext('2d');
-  const max = Math.max(...values, 1e-12);
+  const min = Math.min(...values), range = Math.max(Math.max(...values) - min, 1e-12);
   ctx.clearRect(0, 0, side, side);
   ctx.fillStyle = colors().accent;
   for (let i = 0; i < side * side; i++) {
-    ctx.globalAlpha = values[i] / max;
+    ctx.globalAlpha = (values[i] - min) / range;
     ctx.fillRect(i % side, Math.floor(i / side), 1, 1);
   }
   ctx.globalAlpha = 1;

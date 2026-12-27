@@ -55,6 +55,18 @@
    },
    "null": 10,
    "parameters": 2025219
+  },
+  "unet_text": {
+   "arch": "unet",
+   "cond": "text",
+   "schedule": "linear",
+   "pred_type": "v",
+   "files": {
+    "encoder": "unet_text_encoder.onnx",
+    "network": "unet_text.onnx"
+   },
+   "null": 0,
+   "parameters": 2673667
   }
  }
 }
