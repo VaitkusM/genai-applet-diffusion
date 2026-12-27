@@ -22,9 +22,9 @@ const pause = () => new Promise((resolve) => setTimeout(resolve));
 export default {
   options: {
     dataset: { default: 'ring', values: Object.keys(DATASETS_2D) },
-    label: { default: 0 },
-    guidance: { default: 3 },
-    t: { default: 0.6 },
+    label: { default: 0, min: 0, max: 7, integer: true },
+    guidance: { default: 3, min: 0, max: 8 },
+    t: { default: 0.6, min: 0.05, max: 0.95 },
   },
 
   async mount(body, options) {
@@ -116,7 +116,7 @@ export default {
     async function resample() {
       const mine = ++version;
       await pause(); // several changes in a row (dragging the slider): only the last one runs
-      if (mine !== version) return;
+      if (mine !== version || !toy) return; // superseded, or the first model is still loading
       const model = toy, { label, guidance } = state;
       const noise = makeRng(3).normals(2 * N);
       const next = new Float32Array(2 * N);
@@ -136,11 +136,13 @@ export default {
     const classes = select({ label: tr('opt.class'), value: String(state.label), options: classOptions(),
       onChange: (v) => { state.label = Number(v); drawKey(); draw(); update(); } });
 
+    // Loading has its own counter: moving a slider while a dataset loads must not cancel the load.
+    let loading = 0;
     async function load() {
-      const mine = ++version;
+      const mine = ++loading;
       const dataset = state.dataset;
       const model = await loadToyModel(dataset, 'linear', 'v');
-      if (mine !== version) return;
+      if (mine !== loading) return;
       const rng = makeRng(7);
       toy = model;
       data = DATASETS_2D[dataset].generate(N_DATA, rng);
@@ -190,10 +192,10 @@ export default {
           onChange: (v) => { state.noisy = v; draw(); } }),
         select({ label: tr('opt.dataset'), value: state.dataset,
           options: Object.keys(DATASETS_2D).map((k) => [k, tr(`opt.dataset.${k}`)]),
-          onChange: (v) => { state.dataset = v; load().catch((error) => { console.error(error); }); } })),
+          onChange: (v) => { state.dataset = v; load().catch((error) => { console.error(error); status.textContent = `${tr('ui.error')}: ${error.message}`; }); } })),
       status);
 
-    onTheme(draw);
+    onTheme(draw, body);
     await load();
   },
 };

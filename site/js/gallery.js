@@ -2,7 +2,7 @@
 // needed to embed it in another page.
 
 import { DEMOS } from './demo.js';
-import { detectLanguage, LANGUAGES, setLanguage, t } from './i18n.js';
+import { detectLanguage, LANGUAGES, setLanguage, t, withLanguage } from './i18n.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { el } from './ui.js';
 
@@ -34,13 +34,13 @@ async function main() {
   document.title = `${t('site.gallery')} · ${t('site.title')}`;
   const other = Object.keys(LANGUAGES).filter((l) => l !== lang);
   document.querySelector('.site-header').replaceChildren(
-    el('a', { class: 'site-title', href: `index.html?lang=${lang}` }, t('site.title')),
+    el('a', { class: 'site-title', href: `index.html${withLanguage(lang)}` }, t('site.title')),
     el('nav', {},
-      ...other.map((l) => el('a', { href: `gallery.html?lang=${l}`, lang: l, onclick: () => setLanguage(l) }, LANGUAGES[l])),
+      ...other.map((l) => el('a', { href: `gallery.html${withLanguage(l)}`, lang: l, onclick: () => setLanguage(l) }, LANGUAGES[l])),
       el('button', { type: 'button', onclick: toggleTheme }, t('site.theme'))));
 
   const content = document.getElementById('content');
-  const textarea = (text, rows) => el('textarea', { readonly: true, rows, spellcheck: 'false', onfocus: (e) => e.target.select() }, text);
+  const textarea = (text, rows) => el('textarea', { readonly: true, rows, spellcheck: 'false', 'aria-label': t('gallery.code'), onfocus: (e) => e.target.select() }, text);
   content.append(
     el('h1', {}, t('site.gallery')),
     el('p', { class: 'lead' }, t('gallery.intro')),

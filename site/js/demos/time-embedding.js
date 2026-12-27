@@ -5,12 +5,11 @@
 import { timestepEmbedding } from '../core/mlp.js';
 import { t as tr } from '../i18n.js';
 import { Surface } from '../plot.js';
-import { colors, onTheme } from '../theme.js';
+import { canvasFont, colors, onTheme } from '../theme.js';
 import { controls, el, select, slider } from '../ui.js';
 
 const DIMS = [32, 64, 128];
 const MAX_COLUMNS = 800;
-const FONT = '11px system-ui, sans-serif';
 
 /** '#rrggbb' -> [r, g, b]. */
 function rgb(hex) {
@@ -36,7 +35,7 @@ const frequency = (i, half) => 1000 * Math.exp(-Math.log(10000) * i / half);
 export default {
   options: {
     dim: { default: 64, values: DIMS },
-    t: { default: 0.5 },
+    t: { default: 0.5, min: 0, max: 1 },
   },
 
   mount(body, options) {
@@ -95,7 +94,7 @@ export default {
       const rowHeight = g.height / dim, rowY = (i) => g.top + (i + 0.5) * rowHeight;
       const bottom = g.top + g.height;
       surface.clear();
-      ctx.font = FONT; ctx.lineWidth = 1; ctx.globalAlpha = 1;
+      ctx.font = canvasFont(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
 
       // Heat map.
       renderMap(Math.max(50, Math.min(MAX_COLUMNS, Math.round(g.mapWidth * (window.devicePixelRatio || 1)))));
@@ -192,6 +191,6 @@ export default {
           onChange: (v) => { state.dim = Number(v); describe(); draw(); } })),
       note);
     describe();
-    onTheme(draw);
+    onTheme(draw, body);
   },
 };

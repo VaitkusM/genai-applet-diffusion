@@ -14,6 +14,9 @@ export function setTheme(theme, store = true) {
   document.documentElement.dataset.theme = theme;
   if (store) { try { localStorage.setItem('gd-theme', theme); } catch { /* ignore */ } }
   cache = null;
+  // Keep a theme given in the URL in step with the choice, so that it survives the language links.
+  const url = new URL(location.href);
+  if (store && url.searchParams.has('theme')) { url.searchParams.set('theme', theme); history.replaceState(null, '', url); }
   window.dispatchEvent(new Event('gd-theme'));
 }
 
@@ -36,8 +39,22 @@ export function colors() {
   return cache;
 }
 
-/** Call `draw` whenever the theme changes (not immediately). Returns a function that stops this. */
-export function onTheme(draw) {
-  window.addEventListener('gd-theme', draw);
-  return () => window.removeEventListener('gd-theme', draw);
+/**
+ * Call `draw` whenever the theme changes (not immediately). If `anchor` (an
+ * element of the demo) is given, the listener is dropped once that element is
+ * no longer in the document, so a removed demo does not keep its canvases alive.
+ */
+export function onTheme(draw, anchor = null) {
+  const listener = () => {
+    if (anchor && !anchor.isConnected) window.removeEventListener('gd-theme', listener);
+    else draw();
+  };
+  window.addEventListener('gd-theme', listener);
+  return () => window.removeEventListener('gd-theme', listener);
+}
+
+/** Font for text drawn on canvases: follows the root font size, so that ?present=1 enlarges it too. */
+export function canvasFont(px = 11) {
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 17;
+  return `${Math.round(px * root / 17 * 10) / 10}px system-ui, sans-serif`;
 }

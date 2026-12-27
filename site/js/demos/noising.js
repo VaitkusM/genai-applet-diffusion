@@ -16,7 +16,7 @@ export default {
   options: {
     dataset: { default: 'moons', values: Object.keys(DATASETS_2D) },
     schedule: { default: 'linear', values: Object.keys(SCHEDULES) },
-    t: { default: 0.3 },
+    t: { default: 0.3, min: 0, max: 1 },
   },
 
   async mount(body, options) {
@@ -55,7 +55,9 @@ export default {
       chart.label(0.88, schedule.sigma(0.88), 'σₜ', { color: c.ink, align: 'right', dx: -8, dy: -8 });
 
       const a = schedule.alpha(t), s = schedule.sigma(t);
-      const snr = s === 0 ? '∞' : ((a * a) / (s * s)).toPrecision(3);
+      // cos(pi/2) is 1e-17 in floating point, not 0: treat tiny coefficients as zero.
+      const ratio = (a * a) / (s * s);
+      const snr = s < 1e-9 ? '∞' : a < 1e-9 ? '0' : ratio >= 1000 ? Math.round(ratio).toString() : ratio.toPrecision(3);
       status.textContent = `t = ${t.toFixed(2)}    α = ${a.toFixed(3)}    σ = ${s.toFixed(3)}    SNR = α²/σ² = ${snr}`;
     }
     plane.draw = chart.draw = draw;
@@ -95,10 +97,10 @@ export default {
         select({ label: tr('opt.dataset'), value: state.dataset,
           options: Object.keys(DATASETS_2D).map((k) => [k, tr(`opt.dataset.${k}`)]),
           onChange: (v) => { state.dataset = v; reseed(); draw(); } }),
-        button(tr('demo.noising.next'), () => { state.image = (state.image + 7) % samples.count; draw(); })),
+        button(tr('ui.next-image'), () => { state.image = (state.image + 7) % samples.count; draw(); })),
       status);
 
     reseed();
-    onTheme(draw);
+    onTheme(draw, body);
   },
 };

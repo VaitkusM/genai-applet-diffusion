@@ -36,10 +36,6 @@ export class MLP {
     }
   }
 
-  get numParameters() {
-    return this.layers.reduce((n, l) => n + l.W.length + l.b.length, 0);
-  }
-
   /**
    * Build the network input for a batch.
    * x: Float32Array(2n); t: number or array of n times; label: number, array of n labels, or null (= no label).

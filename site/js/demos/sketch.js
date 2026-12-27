@@ -12,7 +12,12 @@ import { blank, imageGrid, jobRunner, loadWithStatus } from './image-common.js';
 const BATCH = 4, PLANE = SIZE * SIZE;
 
 export default {
-  options: { guidance: { default: 1 }, steps: { default: 20 }, example: { default: 13 }, seed: { default: 1 } },
+  options: {
+    guidance: { default: 1, min: 0, max: 4 },
+    steps: { default: 20, min: 1, max: 50, integer: true },
+    example: { default: 13, min: 0, integer: true }, // index of the dataset sketch shown first
+    seed: { default: 1, integer: true },
+  },
 
   async mount(body, options) {
     const state = { ...options };
@@ -51,14 +56,14 @@ export default {
     pad.addEventListener('pointerup', () => { last = null; runner.start(); });
 
     const runner = jobRunner(async (signal, report) => {
+      const { steps, guidance, seed } = state; // fixed for this run
       const model = await loadWithStatus('unet_sketch', report);
       blank(results.canvases);
       const cond = new Float32Array(BATCH * PLANE);
       for (let b = 0; b < BATCH; b++) cond.set(mask, b * PLANE);
       const final = await generate(model, {
-        x: noiseImages(BATCH, state.seed), steps: state.steps, guidance: state.guidance, cond, nullCond: nullCondition(model, BATCH),
-        seed: state.seed, signal,
-        onStep: ({ i, x0 }) => { report(tr('ui.step', { i: i + 1, n: state.steps })); drawBatch(results.canvases, x0); },
+        x: noiseImages(BATCH, seed), steps, guidance, cond, nullCond: nullCondition(model, BATCH), seed, signal,
+        onStep: ({ i, x0 }) => { report(tr('ui.step', { i: i + 1, n: steps })); drawBatch(results.canvases, x0); },
       });
       if (!final) return '';
       drawBatch(results.canvases, final);
@@ -84,7 +89,7 @@ export default {
       runner.status);
     blank(results.canvases);
     loadExample();
-    onTheme(drawPad);
-    runner.start();
+    onTheme(drawPad, body);
+    runner.autostart(body);
   },
 };

@@ -29,7 +29,7 @@ function formatLambda(v) {
 
 export default {
   options: {
-    t: { default: 0.5 },
+    t: { default: 0.5, min: 0, max: 1 },
   },
 
   mount(body, options) {
@@ -55,7 +55,13 @@ export default {
 
       NAMES.forEach((name, k) => chart.line(GRID, curves[k], { color: c.series[k] }));
       chart.cursor(t);
-      const values = NAMES.map((name) => logSnr(getSchedule(name), t));
+      // cos(pi/2) is 1e-17 in floating point, not 0: at the ends of the range use the exact limits.
+      const values = NAMES.map((name) => {
+        const schedule = getSchedule(name);
+        if (schedule.sigma(t) < 1e-9) return Infinity;
+        if (schedule.alpha(t) < 1e-9) return -Infinity;
+        return logSnr(schedule, t);
+      });
       values.forEach((v, k) => { if (Math.abs(v) <= RANGE) chart.dot(t, v, c.series[k]); });
       for (const name of NAMES) {
         const [at, align, dx, dy] = LABELS[name];
@@ -85,6 +91,6 @@ export default {
       controls(time),
       status);
 
-    onTheme(draw);
+    onTheme(draw, body);
   },
 };

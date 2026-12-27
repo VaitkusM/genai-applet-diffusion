@@ -54,7 +54,6 @@
     "network": "unet_label.onnx"
    },
    "null": 10,
-   "t_start": 1.0,
    "parameters": 2025219
   }
  }

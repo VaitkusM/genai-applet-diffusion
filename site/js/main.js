@@ -2,7 +2,7 @@
 // selected language, typesets the mathematics and builds the table of contents.
 
 import './demo.js';
-import { detectLanguage, LANGUAGES, setLanguage, t } from './i18n.js';
+import { detectLanguage, LANGUAGES, setLanguage, t, withLanguage } from './i18n.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { el } from './ui.js';
 
@@ -32,11 +32,11 @@ function buildHeader(lang) {
   document.title = t('site.title');
   const header = document.querySelector('.site-header');
   const other = Object.keys(LANGUAGES).filter((l) => l !== lang);
-  const url = (l) => { const u = new URL(location.href); u.searchParams.set('lang', l); return u.href; };
+  const url = (l) => `${location.pathname}${withLanguage(l)}${location.hash}`;
   header.replaceChildren(
     el('a', { class: 'site-title', href: '#top' }, t('site.title')),
     el('nav', {},
-      el('a', { href: `gallery.html?lang=${lang}` }, t('site.gallery')),
+      el('a', { href: `gallery.html${withLanguage(lang)}` }, t('site.gallery')),
       el('a', { href: 'https://github.com/VaitkusM/genai-applet-diffusion' }, t('site.source')),
       ...other.map((l) => el('a', { href: url(l), lang: l, onclick: () => setLanguage(l) }, LANGUAGES[l])),
       el('button', { type: 'button', onclick: toggleTheme, title: t('site.theme') }, t('site.theme'))));

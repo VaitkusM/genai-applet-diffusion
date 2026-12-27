@@ -10,7 +10,14 @@ import { blank, digitOptions, imageGrid, jobRunner, loadWithStatus } from './ima
 const BATCH = 4;
 
 export default {
-  options: { strength: { default: 0.5 }, label: { default: -1 }, guidance: { default: 2 }, steps: { default: 30 }, image: { default: 12 }, seed: { default: 1 } },
+  options: {
+    strength: { default: 0.5, min: 0.05, max: 1 },
+    label: { default: -1, min: -1, max: 9, integer: true }, // -1: the digit of the input image
+    guidance: { default: 2, min: 1, max: 6 },
+    steps: { default: 30, min: 1, max: 50, integer: true },
+    image: { default: 12, min: 0, integer: true }, // index of the dataset image
+    seed: { default: 1, integer: true },
+  },
 
   async mount(body, options) {
     const state = { ...options };
@@ -20,24 +27,27 @@ export default {
     const index = () => state.image % samples.count;
 
     const runner = jobRunner(async (signal, report) => {
+      const { strength, steps, guidance, seed } = state, source_ = samples.images[index()]; // fixed for this run
+      const label = state.label < 0 ? samples.labels[index()] : state.label; // -1: keep the digit of the source image
       const model = await loadWithStatus('unet_label', report);
       blank([noised, ...results.canvases]);
-      drawImage(source, samples.images[index()]);
+      drawImage(source, source_);
       const image = new Float32Array(BATCH * PIXELS);
-      for (let b = 0; b < BATCH; b++) image.set(samples.images[index()], b * PIXELS);
-      const label = state.label < 0 ? samples.labels[index()] : state.label; // -1: keep the digit of the source image
+      for (let b = 0; b < BATCH; b++) image.set(source_, b * PIXELS);
+      let total = 0;
       const final = await generate(model, {
-        mode: 'sdedit', image, strength: state.strength, steps: state.steps, guidance: state.guidance,
-        cond: new Array(BATCH).fill(label), nullCond: nullCondition(model, BATCH), seed: state.seed, signal,
+        mode: 'sdedit', image, strength, steps, guidance,
+        cond: new Array(BATCH).fill(label), nullCond: nullCondition(model, BATCH), seed, signal,
         onStep: ({ i, x, x0 }) => {
           if (i < 0) { drawImage(noised, x); return; } // the noised input
-          report(tr('ui.step', { i: i + 1, n: Math.max(1, Math.round(state.steps * state.strength)) }));
+          total = Math.max(total, i + 1);
+          report(tr('ui.step-count', { i: i + 1 }));
           drawBatch(results.canvases, x0);
         },
       });
       if (!final) return '';
       drawBatch(results.canvases, final);
-      return '';
+      return tr('ui.steps-run', { n: total });
     });
 
     const cell = (title, canvas) => el('div', { class: 'panel' }, el('div', { class: 'panel-title' }, title), canvas);
@@ -47,15 +57,15 @@ export default {
         cell(tr('demo.sdedit.source'), source), cell(tr('demo.sdedit.noised'), noised), cell(tr('demo.sdedit.results'), results.root)),
       controls(
         runner.button,
-        button(tr('demo.sdedit.next'), () => { state.image += 3; runner.start(); }),
+        button(tr('ui.next-image'), () => { state.image += 3; runner.start(); }),
         slider({ label: tr('demo.sdedit.strength'), min: 0.05, max: 1, step: 0.05, value: state.strength, format: (v) => v.toFixed(2),
           onInput: (v) => { state.strength = v; } }),
         select({ label: tr('opt.label'), value: String(state.label), onChange: (v) => { state.label = Number(v); },
-          options: [['-1', tr('demo.sdedit.same')], ...digitOptions()] }),
+          options: [['-1', tr('opt.label.same')], ...digitOptions()] }),
         slider({ label: tr('opt.guidance'), min: 1, max: 6, step: 0.5, value: state.guidance, format: (v) => v.toFixed(1), onInput: (v) => { state.guidance = v; } })),
       runner.status);
     drawImage(source, samples.images[index()]);
     blank([noised, ...results.canvases]);
-    runner.start();
+    runner.autostart(body);
   },
 };

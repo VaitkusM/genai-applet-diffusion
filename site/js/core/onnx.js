@@ -14,6 +14,7 @@
 // `?backend=wasm` in the page URL forces WebAssembly.
 
 import * as ort from '../../vendor/ort/ort.webgpu.min.mjs';
+import { cached, fetchOk } from './fetch.js';
 import { PIXELS, SIZE } from './image.js';
 
 const BASE = new URL('../../models/', import.meta.url);
@@ -21,37 +22,39 @@ ort.env.wasm.wasmPaths = new URL('../../vendor/ort/', import.meta.url).href;
 ort.env.wasm.numThreads = 1; // threads need cross-origin isolation, which static hosts do not provide
 ort.env.logLevel = 'error';
 
-let manifestPromise = null;
+/** The manifest written by tools/export_models.py: { meta, models }. */
+export const loadManifest = cached(async () => (await fetchOk(new URL('manifest.json', BASE))).json());
+
 let backendPromise = null;
-const models = new Map();
 
-export function loadManifest() {
-  manifestPromise ??= fetch(new URL('manifest.json', BASE)).then((r) => r.json());
-  return manifestPromise;
-}
-
-/** 'webgpu' or 'wasm'. */
+/** 'webgpu' or 'wasm'. A software (fallback) WebGPU adapter is slower than WebAssembly and is not used. */
 export function getBackend() {
   backendPromise ??= (async () => {
-    if (new URLSearchParams(location.search).get('backend') === 'wasm') return 'wasm';
-    try {
-      if (navigator.gpu && await navigator.gpu.requestAdapter()) return 'webgpu';
-    } catch { /* fall through */ }
-    return 'wasm';
+    let backend = 'wasm';
+    if (new URLSearchParams(location.search).get('backend') !== 'wasm') {
+      try {
+        const adapter = navigator.gpu && await navigator.gpu.requestAdapter();
+        if (adapter && !(adapter.isFallbackAdapter ?? adapter.info?.isFallbackAdapter)) backend = 'webgpu';
+      } catch { /* no WebGPU */ }
+    }
+    return backend;
   })();
   return backendPromise;
 }
 
 // One inference at a time: sessions are not re-entrant, and several demos share them.
+// After every inference the queue yields to the event loop: WebAssembly inference
+// runs synchronously, and without the pause the page could not repaint or react
+// until a whole sampling run had finished.
 let queue = Promise.resolve();
 function exclusive(task) {
   const result = queue.then(task);
-  queue = result.catch(() => {});
+  queue = result.catch(() => {}).then(() => new Promise((resolve) => setTimeout(resolve)));
   return result;
 }
 
 async function createSession(file, backend) {
-  const bytes = new Uint8Array(await (await fetch(new URL(file, BASE))).arrayBuffer());
+  const bytes = new Uint8Array(await (await fetchOk(new URL(file, BASE))).arrayBuffer());
   try {
     // logSeverityLevel 3 = errors only: hides the notice that a few small operators run on the CPU under WebGPU.
     return await ort.InferenceSession.create(bytes, { executionProviders: [backend], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
@@ -67,9 +70,7 @@ async function createSession(file, backend) {
  * Load a model by its name in the manifest (e.g. 'unet_label'). Cached.
  * Returns { name, info, meta, predict, encode?, attention }.
  */
-export function loadModel(name) {
-  if (!models.has(name)) {
-    models.set(name, (async () => {
+export const loadModel = cached(async (name) => {
       const manifest = await loadManifest();
       const info = manifest.models[name];
       if (!info) throw new Error(`no model "${name}" in the manifest`);
@@ -77,7 +78,6 @@ export function loadModel(name) {
       const network = await exclusive(() => createSession(info.files.network, backend));
       const encoder = info.files.encoder ? await exclusive(() => createSession(info.files.encoder, backend)) : null;
       const condName = { label: 'label', text: 'context', sketch: 'image' }[info.cond];
-      const contextSize = manifest.meta.max_tokens * 128;
 
       const model = {
         name, info, meta: manifest.meta,
@@ -113,11 +113,6 @@ export function loadModel(name) {
           const out = await exclusive(() => encoder.run({ tokens: new ort.Tensor('int64', flat, [tokenRows.length, manifest.meta.max_tokens]) }));
           return out.context.data;
         };
-        model.contextSize = contextSize;
       }
       return model;
-    })());
-    models.get(name).catch(() => models.delete(name)); // allow a retry after a failed download
-  }
-  return models.get(name);
-}
+});

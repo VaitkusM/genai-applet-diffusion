@@ -5,7 +5,8 @@ export default {
   'site.source': 'Forráskód',
   'site.theme': 'Világos / sötét',
   'ui.open': 'megnyitás külön',
-  'ui.error': 'A demó indítása nem sikerült',
+  'ui.error': 'Hiba',
+  'ui.failed': 'Az oldal e részét nem sikerült betölteni',
   'ui.play': 'Lejátszás',
   'ui.pause': 'Szünet',
   'gallery.intro': 'A tananyag minden demója önállóan is megnyitható, és iframe-mel beágyazható más oldalakba. A beállítások az embed.html lekérdezési paramétereiként adhatók meg a demo, a lang (en, hu) és a theme (light, dark) mellett.',
@@ -26,7 +27,6 @@ export default {
   'demo.noising.points': 'xₜ 700 adatpontra',
   'demo.noising.image': 'xₜ egy képre',
   'demo.noising.coefficients': 'αₜ és σₜ',
-  'demo.noising.next': 'Következő kép',
 
   // [strings: snr, posterior]
   'demo.snr.title': 'Az ütemezések logaritmikus jel–zaj viszonya',
@@ -159,6 +159,12 @@ export default {
   'demo.architecture.info.whole_dit.text': 'Szöveges kondicionálásnál a szövegtokenek is a sorozat részei (közös figyelem, joint attention).',
 
   // [strings: image demos]
+  'ui.next-image': 'Következő kép',
+  'ui.stopped': 'Leállítva.',
+  'ui.step-count': '{i}. lépés',
+  'ui.steps-run': 'lefuttatott lépések száma: {n}',
+  'opt.label.same': 'ugyanaz, mint a bemeneté',
+  'gallery.code': 'Másolható HTML',
   'ui.generate': 'Generálás',
   'ui.stop': 'Leállítás',
   'ui.new-noise': 'Új zaj',
@@ -166,7 +172,7 @@ export default {
   'ui.loading-model': 'A modell betöltése…',
   'ui.step': '{i}. lépés ({n} lépésből)',
   'ui.took': '{seconds} s ({backend})',
-  'ui.evaluations': 'képenként {n} hálókiértékelés',
+  'ui.evaluations': 'hálókiértékelések száma képenként: {n}',
   'opt.label': 'Címke',
   'opt.label.none': 'nincs',
 
@@ -201,9 +207,7 @@ export default {
   'demo.sdedit.source': 'Bemenet',
   'demo.sdedit.noised': 'Zajosított bemenet',
   'demo.sdedit.results': 'Minták',
-  'demo.sdedit.next': 'Következő kép',
   'demo.sdedit.strength': 'Erősség (kezdő időpont)',
-  'demo.sdedit.same': 'ugyanaz, mint a bemeneté',
 
   'demo.inpaint.title': 'Képkitöltés (inpainting) felülírással',
   'demo.inpaint.source': 'Bemenet',

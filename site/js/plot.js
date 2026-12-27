@@ -2,7 +2,7 @@
 // with equal axis scales (Plane) and a function plot with axes (Chart).
 // Colours come from theme.colors(); nothing here knows about a specific demo.
 
-import { colors } from './theme.js';
+import { canvasFont, colors } from './theme.js';
 import { el } from './ui.js';
 
 /** A canvas that fills a box of fixed aspect ratio and redraws itself when resized. */
@@ -125,7 +125,7 @@ export class Plane extends Surface {
   /** Text anchored at a world position. */
   text(x, y, string, { color = colors().ink2, align = 'left', dx = 0, dy = 0 } = {}) {
     const { ctx } = this;
-    ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.font = canvasFont(); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
     ctx.fillText(string, this.px(x) + dx, this.py(y) + dy);
   }
 }
@@ -162,7 +162,7 @@ export class Chart extends Surface {
   axes() {
     const { ctx } = this, c = colors();
     const xTicks = this.xTicks ?? this.xRange, yTicks = this.yTicks ?? this.yRange;
-    ctx.font = '11px system-ui, sans-serif'; ctx.lineWidth = 1; ctx.globalAlpha = 1;
+    ctx.font = canvasFont(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
     ctx.strokeStyle = c.rule; ctx.fillStyle = c.ink2;
     ctx.beginPath();
     for (const y of yTicks) { ctx.moveTo(this.px(this.xRange[0]), this.py(y)); ctx.lineTo(this.px(this.xRange[1]), this.py(y)); }
@@ -215,7 +215,7 @@ export class Chart extends Surface {
   /** A text label at data coordinates. */
   label(x, y, string, { color = colors().ink2, align = 'left', dx = 0, dy = 0 } = {}) {
     const { ctx } = this;
-    ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.font = canvasFont(); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
     ctx.fillText(string, this.px(x) + dx, this.py(y) + dy);
   }
 }

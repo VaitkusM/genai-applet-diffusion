@@ -59,7 +59,7 @@ export default {
   options: {
     dataset: { default: 'ring', values: Object.keys(DATASETS_2D) },
     schedule: { default: 'linear', values: ['linear', 'cosine'] },
-    t: { default: 0.5 },
+    t: { default: 0.5, min: 0.02, max: 0.98 },
     field: { default: false },
   },
 
@@ -214,6 +214,6 @@ export default {
 
     reseed();
     updateLegend();
-    onTheme(draw);
+    onTheme(draw, body);
   },
 };

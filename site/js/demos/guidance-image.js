@@ -11,30 +11,32 @@ const COLUMNS = 5;
 
 export default {
   options: {
-    label: { default: 8 },
-    scales: { default: '0,1,2,4,8' },
-    steps: { default: 15 },
+    label: { default: 8, min: 0, max: 9, integer: true },
+    scales: { default: '0,1,2,4,8' }, // comma-separated guidance scales, one row each
+    steps: { default: 15, min: 1, max: 40, integer: true },
     model: { default: 'unet_label', values: ['unet_label', 'dit_label'] },
-    seed: { default: 1 },
+    seed: { default: 1, integer: true },
   },
 
   async mount(body, options) {
     const state = { ...options };
-    const scales = state.scales.split(',').map(Number).filter((w) => Number.isFinite(w));
+    let scales = state.scales.split(',').map(Number).filter((w) => Number.isFinite(w) && w >= 0).slice(0, 8);
+    if (!scales.length) scales = [0, 1, 2, 4, 8];
     const rows = scales.map(() => imageGrid(COLUMNS, COLUMNS));
     const all = rows.flatMap((r) => r.canvases);
 
     const runner = jobRunner(async (signal, report) => {
+      const { steps, label, seed } = state; // fixed for this run
       const model = await loadWithStatus(state.model, report);
       blank(all);
-      const x = noiseImages(COLUMNS, state.seed);
-      const cond = new Array(COLUMNS).fill(state.label), nullCond = nullCondition(model, COLUMNS);
+      const x = noiseImages(COLUMNS, seed);
+      const cond = new Array(COLUMNS).fill(label), nullCond = nullCondition(model, COLUMNS);
       for (const [r, w] of scales.entries()) {
         // w = 0 is the unconditional model: one evaluation per step instead of two.
         const final = await generate(model, {
-          x, steps: state.steps, seed: state.seed, signal,
+          x, steps, seed, signal,
           ...(w === 0 ? { cond: null } : { cond, nullCond, guidance: w }),
-          onStep: ({ i, x0 }) => { report(tr('demo.guidance-image.progress', { w, i: i + 1, n: state.steps })); drawBatch(rows[r].canvases, x0); },
+          onStep: ({ i, x0 }) => { report(tr('demo.guidance-image.progress', { w, i: i + 1, n: steps })); drawBatch(rows[r].canvases, x0); },
         });
         if (!final) return '';
         drawBatch(rows[r].canvases, final);
@@ -55,6 +57,6 @@ export default {
         slider({ label: tr('opt.steps'), min: 5, max: 40, step: 1, value: state.steps, onInput: (v) => { state.steps = v; } })),
       runner.status);
     blank(all);
-    runner.start();
+    runner.autostart(body);
   },
 };

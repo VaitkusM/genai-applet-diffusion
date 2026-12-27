@@ -3,7 +3,7 @@
 // role of the null condition in classifier-free guidance. Below the images:
 // how strongly each image position attends to each prompt token.
 
-import { drawBatch, PIXELS } from '../core/image.js';
+import { drawBatch } from '../core/image.js';
 import { generate, noiseImages } from '../core/imagegen.js';
 import { loadManifest } from '../core/onnx.js';
 import { tokenize } from '../core/tokenizer.js';
@@ -33,9 +33,9 @@ export default {
     prompt: { default: 'a thick yellow seven on a blue background' },
     negative: { default: '' },
     model: { default: 'unet_text', values: ['unet_text', 'dit_text'] },
-    guidance: { default: 3 },
-    steps: { default: 20 },
-    seed: { default: 1 },
+    guidance: { default: 3, min: 0, max: 8 },
+    steps: { default: 20, min: 1, max: 50, integer: true },
+    seed: { default: 1, integer: true },
   },
 
   async mount(body, options) {
@@ -56,6 +56,7 @@ export default {
     prompt.addEventListener('input', showTokens);
 
     const runner = jobRunner(async (signal, report) => {
+      const { steps, guidance, seed } = state; // fixed for this run
       const model = await loadWithStatus(state.model, report);
       blank(results.canvases);
       const words = showTokens();
@@ -77,8 +78,8 @@ export default {
       };
 
       const final = await generate({ ...model, predict }, {
-        x: noiseImages(BATCH, state.seed), steps: state.steps, guidance: state.guidance, cond, nullCond, seed: state.seed, signal,
-        onStep: ({ i, x0 }) => { report(tr('ui.step', { i: i + 1, n: state.steps })); drawBatch(results.canvases, x0); },
+        x: noiseImages(BATCH, seed), steps, guidance, cond, nullCond, seed, signal,
+        onStep: ({ i, x0 }) => { report(tr('ui.step', { i: i + 1, n: steps })); drawBatch(results.canvases, x0); },
       });
       if (!final) return '';
       drawBatch(results.canvases, final);
@@ -114,6 +115,6 @@ export default {
       runner.status);
     blank(results.canvases);
     showTokens();
-    runner.start();
+    runner.autostart(body);
   },
 };

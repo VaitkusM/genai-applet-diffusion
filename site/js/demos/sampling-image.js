@@ -1,7 +1,7 @@
 // Chapter 3: sampling an image. Shows the state x_t and the current estimate
 // of x_0 along the trajectory of one image, and a few finished samples.
 
-import { drawBatch, drawImage, imageCanvas, PIXELS } from '../core/image.js';
+import { drawBatch, drawImage, imageCanvas } from '../core/image.js';
 import { evaluations, generate, noiseImages } from '../core/imagegen.js';
 import { T_START } from '../core/samplers.js';
 import { t as tr } from '../i18n.js';
@@ -15,10 +15,10 @@ export default {
   options: {
     schedule: { default: 'linear', values: Object.keys(MODELS) },
     sampler: { default: 'ddim', values: ['ddim', 'heun'] },
-    steps: { default: 20 },
-    eta: { default: 0 },
-    label: { default: 3 },
-    seed: { default: 1 },
+    steps: { default: 20, min: 1, max: 50, integer: true },
+    eta: { default: 0, min: 0, max: 1 },
+    label: { default: 3, min: -1, max: 9, integer: true }, // -1: no label
+    seed: { default: 1, integer: true },
   },
 
   async mount(body, options) {
@@ -29,19 +29,20 @@ export default {
     const results = imageGrid(BATCH, BATCH);
 
     const runner = jobRunner(async (signal, report) => {
-      const model = await loadWithStatus(MODELS[state.schedule], report);
-      const { steps } = state, tStart = T_START[model.info.pred_type];
+      const { schedule, sampler, steps, eta, label, seed } = state; // fixed for this run
+      const model = await loadWithStatus(MODELS[schedule], report);
+      const tStart = T_START[model.info.pred_type];
       blank([...noisy, ...clean, ...results.canvases]);
-      const x = noiseImages(BATCH, state.seed);
+      const x = noiseImages(BATCH, seed);
       // Show up to FRAMES + 1 evenly spaced states of the first image: the noise, then after shown[1], shown[2], ... steps.
       const shown = [...new Set(Array.from({ length: FRAMES + 1 }, (_, k) => Math.round(k * steps / FRAMES)))];
       const last = shown.length - 1;
       [noisy, clean, times].forEach((cells) => cells.forEach((cell, k) => { cell.style.visibility = k <= last ? 'visible' : 'hidden'; }));
       drawImage(noisy[0], x);
       times[0].textContent = `t = ${tStart.toFixed(2)}`;
-      const cond = state.label < 0 ? null : new Array(BATCH).fill(state.label);
+      const cond = label < 0 ? null : new Array(BATCH).fill(label);
       const final = await generate(model, {
-        x, steps, eta: state.eta, cond, mode: state.sampler === 'heun' ? 'heun' : 'sample', seed: state.seed, signal,
+        x, steps, eta, cond, mode: sampler === 'heun' ? 'heun' : 'sample', seed, signal,
         onStep: ({ i, s, x, x0 }) => {
           report(tr('ui.step', { i: i + 1, n: steps }));
           const after = shown.indexOf(i + 1); // this step produced a state that is shown
@@ -54,7 +55,7 @@ export default {
       if (!final) return '';
       drawImage(clean[last], final);
       drawBatch(results.canvases, final);
-      return tr('ui.evaluations', { n: evaluations(steps, 1, false, state.sampler) });
+      return tr('ui.evaluations', { n: evaluations(steps, 1, false, sampler) });
     });
 
     const strip = (title, cells) => el('div', { class: 'panel' }, el('div', { class: 'panel-title' }, title),
@@ -80,6 +81,6 @@ export default {
         eta),
       runner.status);
     blank([...noisy, ...clean, ...results.canvases]);
-    runner.start();
+    runner.autostart(body);
   },
 };

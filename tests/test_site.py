@@ -85,7 +85,7 @@ def test_snippets_file_is_current():
 IGNORED = ("No available adapters",)  # headless Chromium has no WebGPU adapter; the code falls back to WebAssembly
 
 
-def open_page(browser, url, wait_for):
+def open_page(browser, url, wait_for, state="visible"):
     page = browser.new_page(viewport={"width": 1100, "height": 900})
     problems = []
     page.on("pageerror", lambda e: problems.append(f"exception: {e}"))
@@ -94,7 +94,7 @@ def open_page(browser, url, wait_for):
     page.on("requestfailed", lambda r: problems.append(f"request failed: {r.url}"))
     page.on("response", lambda r: problems.append(f"{r.status}: {r.url}") if r.status >= 400 else None)
     page.goto(url)
-    page.wait_for_selector(wait_for, timeout=60000)
+    page.wait_for_selector(wait_for, timeout=60000, state=state)
     return page, problems
 
 
@@ -137,3 +137,87 @@ def test_gallery_lists_every_demo(browser, server):
     assert page.locator(".gallery-item").count() == len(DEMOS)
     page.close()
     assert not problems, problems
+
+
+# ------------------------------------------------- regressions found in review
+
+@pytest.mark.browser
+def test_page_stays_responsive_during_an_image_run(browser, server):
+    """WebAssembly inference is synchronous; the queue must yield between network evaluations."""
+    page, problems = open_page(browser, f"{server}/site/embed.html?demo=sampling-image&steps=10&backend=wasm", "gd-demo .demo-body > *")
+    page.evaluate("""() => { window.gaps = []; let last = performance.now();
+        setInterval(() => { const now = performance.now(); window.gaps.push(now - last); last = now; }, 20); }""")
+    page.wait_for_function("document.querySelector('.status').textContent.includes('wasm')", timeout=120000)
+    assert page.evaluate("Math.max(...window.gaps)") < 1500  # one evaluation of a batch, not the whole run
+    page.close()
+    assert not problems, problems
+
+
+@pytest.mark.browser
+def test_two_quick_starts_give_one_run(browser, server):
+    page, problems = open_page(browser, f"{server}/site/embed.html?demo=sampling-image&steps=6", "gd-demo .demo-body > *")
+    page.wait_for_function("document.querySelector('.status').textContent.includes('wasm')", timeout=120000)
+    page.evaluate("""() => { window.seen = [];
+        new MutationObserver(() => window.seen.push(document.querySelector('.status').textContent))
+            .observe(document.querySelector('.status'), { childList: true, characterData: true, subtree: true });
+        const again = document.querySelectorAll('gd-demo .controls button')[1]; again.click(); again.click(); }""")
+    page.wait_for_timeout(500)
+    page.wait_for_function("document.querySelector('.status').textContent.includes('wasm')", timeout=120000)
+    steps = [s for s in page.evaluate("window.seen") if s.startswith("step ")]
+    assert steps == [f"step {i} of 6" for i in range(1, 7)], steps
+    page.close()
+    assert not problems, problems
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("query, expected", [
+    ("demo=noising&t=5", "t = 1.00"),
+    ("demo=noising&t=abc&schedule=nonsense", "t = 0.30"),
+    ("demo=snr&t=-3", "t = 0.00"),
+    ("demo=sampling-image&label=12&steps=0.4&eta=7", "network evaluations per image: 1"),
+    ("demo=sdedit&strength=0&image=-4.5&steps=3", "steps run: 1"),
+])
+def test_out_of_range_options_are_clamped(browser, server, query, expected):
+    page, problems = open_page(browser, f"{server}/site/embed.html?{query}", "gd-demo .demo-body > *")
+    # \u00a0: some status lines use non-breaking spaces
+    page.wait_for_function("(text) => document.querySelector('.status')?.textContent.replaceAll('\\u00a0', ' ').includes(text)", arg=expected, timeout=120000)
+    assert "NaN" not in page.locator("gd-demo").inner_text()
+    page.close()
+    assert not problems, problems
+
+
+@pytest.mark.browser
+def test_embed_without_a_valid_demo_explains_itself(browser, server):
+    page, problems = open_page(browser, f"{server}/site/embed.html?demo=nonsense&onclick=1", "body")
+    assert "noising" in page.locator("body").inner_text()
+    page.close()
+    assert not problems, problems
+
+
+@pytest.mark.browser
+def test_embedded_demo_reports_a_height_that_can_shrink(browser, server):
+    page, problems = open_page(browser, f"{server}/tests/fixtures/blank.html", "body", state="attached")
+    height = page.evaluate("""(src) => new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        frame.style.cssText = 'width:900px;height:1500px;border:0';  // much taller than the demo
+        frame.src = src;
+        let last = null, timer = null;
+        addEventListener('message', (event) => {
+            if (event.data?.type !== 'gd-height') return;
+            last = event.data.height; clearTimeout(timer); timer = setTimeout(() => resolve(last), 1500);
+        });
+        document.body.append(frame);
+    })""", f"{server}/site/embed.html?demo=snr")
+    assert 300 < height < 800, height
+    page.close()
+    assert not problems, problems
+
+
+@pytest.mark.browser
+def test_deep_link_lands_on_its_section(browser, server):
+    page, problems = open_page(browser, f"{server}/site/index.html?lang=en#text", "html[data-ready]")
+    page.wait_for_timeout(4000)  # demos near the target mount and change the layout
+    top = page.evaluate("document.getElementById('text').getBoundingClientRect().top")
+    assert -50 < top < 400, top
+    page.close()
+    assert not [p for p in problems if "in the manifest" not in p], problems

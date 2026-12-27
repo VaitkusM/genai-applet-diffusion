@@ -4,11 +4,14 @@
 //   <gd-code snippet="add_noise"></gd-code>
 //
 // A demo is a module in js/demos/ that default-exports
-//   { options: { key: { default, values? } }, mount(body, options, context) }
-// `options` documents the attributes the demo understands; attribute values
-// are converted to the type of the default. mount() builds the demo inside
-// `body`. To add a demo, add its module and one line to DEMOS below.
+//   { options: { key: { default, values?, min?, max?, integer? } }, mount(body, options) }
+// `options` documents the attributes the demo understands. Attribute values
+// are converted to the type of the default and checked: `values` lists the
+// allowed strings; numbers are clamped to [min, max] and rounded if `integer`.
+// mount() builds the demo inside `body`. To add a demo, add its module and one
+// line to DEMOS below.
 
+import { cached, fetchOk } from './core/fetch.js';
 import { language, t } from './i18n.js';
 import { el } from './ui.js';
 
@@ -30,20 +33,24 @@ export const DEMOS = {
   'inpaint': () => import('./demos/inpaint.js'),
 };
 
-/** Read a demo's options from the element's attributes, with the module's defaults. */
+/** Read a demo's options from the element's attributes, with the module's defaults. Invalid values fall back or are clamped. */
 export function readOptions(element, spec = {}) {
   const options = {};
-  for (const [key, { default: fallback, values }] of Object.entries(spec)) {
+  for (const [key, { default: fallback, values, min = -Infinity, max = Infinity, integer = false }] of Object.entries(spec)) {
     const raw = element.getAttribute(key);
     let value = fallback;
     if (raw !== null) {
-      if (typeof fallback === 'number') value = Number(raw);
-      else if (typeof fallback === 'boolean') value = raw !== 'false' && raw !== '0';
-      else value = raw;
-      if (Number.isNaN(value) || (values && !values.includes(value))) {
-        console.warn(`gd-demo: ignoring ${key}="${raw}"`);
-        value = fallback;
+      if (typeof fallback === 'number') {
+        value = Number(raw);
+        if (raw.trim() === '' || !Number.isFinite(value)) value = fallback;
+        value = Math.min(max, Math.max(min, integer ? Math.round(value) : value));
+        if (values && !values.includes(value)) value = fallback;
+      } else if (typeof fallback === 'boolean') {
+        value = raw !== 'false' && raw !== '0';
+      } else {
+        value = values && !values.includes(raw) ? fallback : raw;
       }
+      if (String(value) !== raw && typeof fallback !== 'boolean') console.info(`gd-demo: ${key}="${raw}" read as ${value}`);
     }
     options[key] = value;
   }
@@ -75,11 +82,11 @@ class GdDemo extends HTMLElement {
     try {
       if (!DEMOS[name]) throw new Error(`unknown demo "${name}"`);
       const module = (await DEMOS[name]()).default;
-      await module.mount(body, readOptions(this, module.options), {});
+      await module.mount(body, readOptions(this, module.options));
       this.dispatchEvent(new CustomEvent('gd-mounted', { bubbles: true }));
     } catch (error) {
       console.error(error);
-      body.replaceChildren(el('div', { class: 'demo-error' }, `${t('ui.error')}: ${error.message}`));
+      body.replaceChildren(el('div', { class: 'demo-error' }, `${t('ui.failed')}: ${error.message}`));
     }
   }
 
@@ -89,16 +96,19 @@ class GdDemo extends HTMLElement {
   }
 }
 
-let snippets = null;
+const loadSnippets = cached(async () => (await fetchOk(new URL('../data/snippets.json', import.meta.url))).json());
 const REPOSITORY = 'https://github.com/VaitkusM/genai-applet-diffusion';
 
 class GdCode extends HTMLElement {
   async connectedCallback() {
     if (this.rendered) return;
     this.rendered = true;
-    snippets ??= fetch(new URL('../data/snippets.json', import.meta.url)).then((r) => r.json());
+    try { await this.render(); } catch (error) { console.error(error); this.textContent = `${t('ui.failed')}: ${error.message}`; }
+  }
+
+  async render() {
     const [all, { default: hljs }, { default: python }] = await Promise.all([
-      snippets, import('../vendor/highlight/core.min.js'), import('../vendor/highlight/python.min.js'),
+      loadSnippets(), import('../vendor/highlight/core.min.js'), import('../vendor/highlight/python.min.js'),
     ]);
     if (!hljs.getLanguage('python')) hljs.registerLanguage('python', python);
     const name = this.getAttribute('snippet');

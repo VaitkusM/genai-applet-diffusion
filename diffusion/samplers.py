@@ -108,7 +108,7 @@ def sdedit(model, schedule, pred_type, image, strength, steps=50, **kwargs):
     t_start = min(strength, T_START[pred_type])
     t = torch.full((image.shape[0],), t_start, device=image.device, dtype=image.dtype)
     x = add_noise(schedule, image, torch.randn_like(image), t)
-    steps = max(1, round(steps * strength))
+    steps = max(1, int(steps * strength + 0.5))
     return sample(model, schedule, pred_type, x, steps, t_start=t_start, **kwargs)
 # [/snippet]
 

@@ -21,7 +21,12 @@ const REGIONS = {
 export default {
   options: {
     region: { default: 'bottom', values: Object.keys(REGIONS) },
-    label: { default: -1 }, eta: { default: 1 }, guidance: { default: 2 }, steps: { default: 30 }, image: { default: 20 }, seed: { default: 1 },
+    label: { default: -1, min: -1, max: 9, integer: true }, // -1: the digit of the input image
+    eta: { default: 1, min: 0, max: 1 },
+    guidance: { default: 2, min: 1, max: 6 },
+    steps: { default: 30, min: 1, max: 50, integer: true },
+    image: { default: 20, min: 0, integer: true }, // index of the dataset image
+    seed: { default: 1, integer: true },
   },
 
   async mount(body, options) {
@@ -44,16 +49,17 @@ export default {
     }
 
     const runner = jobRunner(async (signal, report) => {
+      const { steps, eta, guidance, seed } = state; // fixed for this run
+      const { image, mask } = inputs();
       const model = await loadWithStatus('unet_label', report);
       blank(results.canvases);
-      const { image, mask } = inputs();
       const images = new Float32Array(BATCH * PIXELS), masks = new Float32Array(BATCH * PIXELS);
       for (let b = 0; b < BATCH; b++) { images.set(image, b * PIXELS); masks.set(mask, b * PIXELS); }
       const label = state.label < 0 ? samples.labels[index()] : state.label;
       const final = await generate(model, {
-        mode: 'inpaint', image: images, mask: masks, steps: state.steps, eta: state.eta, guidance: state.guidance,
-        cond: new Array(BATCH).fill(label), nullCond: nullCondition(model, BATCH), seed: state.seed, signal,
-        onStep: ({ i, x }) => { report(tr('ui.step', { i: i + 1, n: state.steps })); drawBatch(results.canvases, x); },
+        mode: 'inpaint', image: images, mask: masks, steps, eta, guidance,
+        cond: new Array(BATCH).fill(label), nullCond: nullCondition(model, BATCH), seed, signal,
+        onStep: ({ i, x }) => { report(tr('ui.step', { i: i + 1, n: steps })); drawBatch(results.canvases, x); },
       });
       if (!final) return '';
       drawBatch(results.canvases, final);
@@ -67,16 +73,16 @@ export default {
         cell(tr('demo.inpaint.source'), source), cell(tr('demo.inpaint.masked'), masked), cell(tr('demo.inpaint.results'), results.root)),
       controls(
         runner.button,
-        button(tr('demo.sdedit.next'), () => { state.image += 3; runner.start(); }),
+        button(tr('ui.next-image'), () => { state.image += 3; runner.start(); }),
         button(tr('ui.new-noise'), () => { state.seed += 1; runner.start(); }),
         select({ label: tr('demo.inpaint.region'), value: state.region, onChange: (v) => { state.region = v; inputs(); },
           options: Object.keys(REGIONS).map((k) => [k, tr(`demo.inpaint.region.${k}`)]) }),
         select({ label: tr('opt.label'), value: String(state.label), onChange: (v) => { state.label = Number(v); },
-          options: [['-1', tr('demo.sdedit.same')], ...digitOptions()] }),
+          options: [['-1', tr('opt.label.same')], ...digitOptions()] }),
         slider({ label: 'η', min: 0, max: 1, step: 0.1, value: state.eta, format: (v) => v.toFixed(1), onInput: (v) => { state.eta = v; } })),
       runner.status);
     inputs();
     blank(results.canvases);
-    runner.start();
+    runner.autostart(body);
   },
 };

@@ -26,8 +26,8 @@ export default {
     dataset: { default: 'moons', values: Object.keys(DATASETS_2D) },
     schedule: { default: 'linear', values: Object.keys(MODELS) },
     sampler: { default: 'ddim', values: ['ddim', 'heun'] },
-    steps: { default: 20 },
-    eta: { default: 0 },
+    steps: { default: 20, min: 1, max: 100, integer: true },
+    eta: { default: 0, min: 0, max: 1 },
   },
 
   async mount(body, options) {
@@ -54,7 +54,8 @@ export default {
     /** Time and point positions at the displayed (possibly fractional) step. */
     function current() {
       const { times, states, done } = result;
-      const k = Math.min(Math.floor(position), times.length - 2), u = position - k;
+      const p = Math.min(position, times.length - 1); // the result may have fewer steps than the slider position
+      const k = Math.min(Math.floor(p), times.length - 2), u = p - k;
       const a = states[k], b = states[k + 1], x = new Float32Array(2 * done);
       for (let i = 0; i < x.length; i++) x[i] = a[i] + u * (b[i] - a[i]);
       return { time: times[k] + u * (times[k + 1] - times[k]), x };
@@ -107,6 +108,7 @@ export default {
         part.states.forEach((s, k) => next.states[k].set(s, from));
         next.done = SLICES[c + 1];
         if (result !== next) { // first slice: replace the old picture and show the final state
+          stopPlaying(); // an animation of the old result would run past the end of the new one
           result = next;
           position = steps;
           step.input.max = steps;
@@ -174,7 +176,7 @@ export default {
         button(tr('demo.sampling-2d.noise'), () => { state.seed += 1; update(); })),
       status);
 
-    onTheme(draw);
+    onTheme(draw, body);
     await recompute();
   },
 };

@@ -21,7 +21,6 @@ from torch import nn
 
 from diffusion.configs import CONFIGS, NULL, build_model
 from diffusion.models.text_encoder import DIGITS, MAX_TOKENS, VOCAB
-from diffusion.samplers import T_START
 
 OUT = Path("site/models")
 FIXTURE = Path("tests/fixtures/onnx_parity.json")
@@ -109,7 +108,7 @@ def main():
                 outputs={k: dict(shape=list(v.shape), data=v.flatten().tolist()) for k, v in zip(output_names, expected)})
             print(f"{path}  {path.stat().st_size / 1e6:.1f} MB  max |onnx - torch| = {error:.1e}")
         manifest[name] = dict(
-            **cfg, files=files, null=NULL[cfg["cond"]], t_start=T_START[cfg["pred_type"]],
+            **cfg, files=files, null=NULL[cfg["cond"]],
             parameters=sum(p.numel() for p in model.parameters()))
     meta = dict(image_size=32, channels=3, num_classes=10, vocab=VOCAB, digits=DIGITS, max_tokens=MAX_TOKENS)
     (OUT / "manifest.json").write_text(json.dumps(dict(meta=meta, models=manifest), indent=1) + "\n")

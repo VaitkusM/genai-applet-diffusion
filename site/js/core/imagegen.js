@@ -1,7 +1,7 @@
 // Sampling images with a model from core/onnx.js: the glue between the
 // generic samplers and the image demos.
 
-import { PIXELS } from './image.js';
+import { PIXELS, SIZE } from './image.js';
 import { getSchedule } from './paths.js';
 import { makeRng } from './rng.js';
 import { inpaint, sample, sampleHeun, sdedit } from './samplers.js';
@@ -14,7 +14,7 @@ export function noiseImages(n, seed) {
 /** The null condition of a model for a batch of n (labels: the extra class; sketch: zeros). Text models: pass your own. */
 export function nullCondition(model, n) {
   if (model.info.cond === 'label') return new Array(n).fill(model.info.null);
-  if (model.info.cond === 'sketch') return new Float32Array(n * 32 * 32);
+  if (model.info.cond === 'sketch') return new Float32Array(n * SIZE * SIZE);
   throw new Error('text models need an encoded empty (or negative) prompt as null condition');
 }
 

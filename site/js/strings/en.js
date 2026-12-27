@@ -5,7 +5,8 @@ export default {
   'site.source': 'Source',
   'site.theme': 'Light / dark',
   'ui.open': 'open separately',
-  'ui.error': 'This demo failed to start',
+  'ui.error': 'Error',
+  'ui.failed': 'This part of the page failed to load',
   'ui.play': 'Play',
   'ui.pause': 'Pause',
   'gallery.intro': 'Every demo of the course page can be opened on its own and embedded in another page with an iframe. Options are passed as query parameters of embed.html, next to demo, lang (en, hu) and theme (light, dark).',
@@ -26,7 +27,6 @@ export default {
   'demo.noising.points': 'xₜ for 700 data points',
   'demo.noising.image': 'xₜ for one image',
   'demo.noising.coefficients': 'αₜ and σₜ',
-  'demo.noising.next': 'Next image',
 
   // [strings: snr, posterior]
   'demo.snr.title': 'Log signal-to-noise ratio of the schedules',
@@ -159,6 +159,12 @@ export default {
   'demo.architecture.info.whole_dit.text': 'With text conditioning the text tokens are part of the sequence (joint attention).',
 
   // [strings: image demos]
+  'ui.next-image': 'Next image',
+  'ui.stopped': 'Stopped.',
+  'ui.step-count': 'step {i}',
+  'ui.steps-run': 'steps run: {n}',
+  'opt.label.same': 'as in the input',
+  'gallery.code': 'HTML to copy',
   'ui.generate': 'Generate',
   'ui.stop': 'Stop',
   'ui.new-noise': 'New noise',
@@ -166,7 +172,7 @@ export default {
   'ui.loading-model': 'Loading the model…',
   'ui.step': 'step {i} of {n}',
   'ui.took': '{seconds} s ({backend})',
-  'ui.evaluations': '{n} network evaluations per image',
+  'ui.evaluations': 'network evaluations per image: {n}',
   'opt.label': 'Label',
   'opt.label.none': 'none',
 
@@ -201,9 +207,7 @@ export default {
   'demo.sdedit.source': 'Input',
   'demo.sdedit.noised': 'Noised input',
   'demo.sdedit.results': 'Samples',
-  'demo.sdedit.next': 'Next image',
   'demo.sdedit.strength': 'Strength (start time)',
-  'demo.sdedit.same': 'as in the input',
 
   'demo.inpaint.title': 'Inpainting by replacement',
   'demo.inpaint.source': 'Input',

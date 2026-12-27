@@ -2,13 +2,21 @@
 // and helpers that the 2D demos share.
 
 import { DATASETS_2D } from './data2d.js';
+import { cached, fetchOk } from './fetch.js';
 import { MLP } from './mlp.js';
 import { getSchedule } from './paths.js';
 import { sample, sampleHeun, T_START } from './samplers.js';
 
 const BASE = new URL('../../models/toy2d/', import.meta.url);
-let manifest = null;
-const cache = new Map();
+const loadManifest = cached(async () => (await fetchOk(new URL('manifest.json', BASE))).json());
+
+const loadByName = cached(async (name) => {
+  const entry = (await loadManifest())[name];
+  if (!entry) throw new Error(`no pretrained 2D model "${name}"`);
+  const weights = new Float32Array(await (await fetchOk(new URL(entry.file, BASE))).arrayBuffer());
+  const model = new MLP({ numClasses: entry.num_classes, hidden: entry.hidden, layers: entry.layers }).load(weights);
+  return wrapToyModel(model, entry.dataset, entry.schedule, entry.pred_type);
+});
 
 /**
  * Load a pretrained 2D model. Returns
@@ -16,18 +24,7 @@ const cache = new Map();
  * Available: every dataset with (linear, v) and (cosine, eps).
  */
 export function loadToyModel(dataset, scheduleName = 'linear', predType = 'v') {
-  const name = `${dataset}_${scheduleName}_${predType}`;
-  if (!cache.has(name)) {
-    cache.set(name, (async () => {
-      manifest ??= fetch(new URL('manifest.json', BASE)).then((r) => r.json());
-      const entry = (await manifest)[name];
-      if (!entry) throw new Error(`no pretrained 2D model "${name}"`);
-      const weights = new Float32Array(await (await fetch(new URL(entry.file, BASE))).arrayBuffer());
-      const model = new MLP({ numClasses: entry.num_classes, hidden: entry.hidden, layers: entry.layers }).load(weights);
-      return wrapToyModel(model, dataset, scheduleName, predType);
-    })());
-  }
-  return cache.get(name);
+  return loadByName(`${dataset}_${scheduleName}_${predType}`);
 }
 
 /** The same structure for a model trained in the browser (train2d.Trainer2D). */

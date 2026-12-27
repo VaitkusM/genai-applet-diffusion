@@ -32,4 +32,9 @@ export function t(key, vars = {}) {
   return text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
 }
 
-export const allStrings = STRINGS; // for the consistency test
+/** The current query string with lang set to `lang` (other parameters, such as theme and present, are kept). */
+export function withLanguage(lang) {
+  const params = new URLSearchParams(location.search);
+  params.set('lang', lang);
+  return `?${params}`;
+}

@@ -13,27 +13,27 @@ export function imageGrid(n, columns, maxWidth = null) {
   return { root, canvases };
 }
 
-/** Clear canvases to the panel colour (before a run). */
+/** Clear canvases (before a run); the panel colour shows through from the stylesheet. */
 export function blank(canvases) {
-  for (const canvas of canvases) {
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--panel');
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
+  for (const canvas of canvases) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
 }
 
 /**
  * A job runner. `job(signal, report)` is an async function that does the
  * work; it should stop when signal.stopped becomes true and may call
- * report(text) to show progress. Returns { button, status, start, stop }.
- * Starting while a job runs stops the old job first.
+ * report(text) to show progress. A job must read the settings it needs once,
+ * at its start: the controls stay live while it runs.
+ * Returns { button, status, start, stop, autostart }. Starting while a job
+ * runs stops the old job first; only the most recent start() takes effect.
  */
 export function jobRunner(job, label = tr('ui.generate')) {
   const status = el('div', { class: 'status' });
   let current = null; // { signal, done }
+  let latest = 0;
   const control = button(label, () => (current ? stop() : start()), { primary: true });
 
   async function stop() {
+    latest += 1; // also cancels a start() that is still waiting
     if (!current) return;
     current.signal.stopped = true;
     await current.done;
@@ -41,6 +41,9 @@ export function jobRunner(job, label = tr('ui.generate')) {
 
   async function start() {
     await stop();
+    const mine = ++latest;
+    await null;
+    if (mine !== latest) return; // superseded by a later start() or stop()
     const signal = { stopped: false };
     control.textContent = tr('ui.stop');
     const done = (async () => {
@@ -48,7 +51,9 @@ export function jobRunner(job, label = tr('ui.generate')) {
       try {
         status.textContent = tr('ui.loading');
         const summary = await job(signal, (text) => { if (!signal.stopped) status.textContent = text; });
-        if (!signal.stopped) {
+        if (signal.stopped) {
+          status.textContent = tr('ui.stopped');
+        } else {
           const seconds = ((performance.now() - began) / 1000).toFixed(1);
           status.textContent = [summary, tr('ui.took', { seconds, backend: await getBackend() })].filter(Boolean).join('    ');
         }
@@ -62,7 +67,22 @@ export function jobRunner(job, label = tr('ui.generate')) {
     if (current?.signal === signal) { current = null; control.textContent = label; }
   }
 
-  return { button: control, status, start, stop };
+  /**
+   * Run the job once, when `element` has been at least half visible for a
+   * moment. Demos that are only scrolled past do not start (a run costs
+   * seconds of CPU or GPU time).
+   */
+  function autostart(element) {
+    let timer = null;
+    const observer = new IntersectionObserver(([entry]) => {
+      clearTimeout(timer);
+      if (!entry.isIntersecting) return;
+      timer = setTimeout(() => { observer.disconnect(); if (latest === 0) start(); }, 400);
+    }, { threshold: 0.5 });
+    observer.observe(element);
+  }
+
+  return { button: control, status, start, stop, autostart };
 }
 
 /** Load a model, reporting that it is being downloaded. */

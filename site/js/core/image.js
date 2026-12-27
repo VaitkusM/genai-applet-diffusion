@@ -2,6 +2,7 @@
 // in [-1, 1]), the format the networks use; and drawing them on canvases.
 
 import { el } from '../ui.js';
+import { cached, fetchOk } from './fetch.js';
 
 export const SIZE = 32;
 export const PIXELS = 3 * SIZE * SIZE;
@@ -27,26 +28,22 @@ export function drawBatch(canvases, data) {
   canvases.forEach((canvas, i) => drawImage(canvas, data, i * PIXELS));
 }
 
-let samples = null;
-
 /**
  * Dataset examples exported by tools/export_samples.py:
  * { count, labels, captions, images: [Float32Array(PIXELS)], sketches: [Float32Array(SIZE*SIZE)] }.
  */
-export function loadSamples() {
-  samples ??= (async () => {
-    const url = (name) => new URL(`../../data/${name}`, import.meta.url);
-    const [meta, imageBytes, sketchBytes] = await Promise.all([
-      fetch(url('samples.json')).then((r) => r.json()),
-      fetch(url('samples.bin')).then((r) => r.arrayBuffer()),
-      fetch(url('sketches.bin')).then((r) => r.arrayBuffer()),
-    ]);
-    const bytes = new Uint8Array(imageBytes), sketch = new Uint8Array(sketchBytes);
-    const images = Array.from({ length: meta.count }, (_, i) =>
-      Float32Array.from(bytes.subarray(i * PIXELS, (i + 1) * PIXELS), (v) => v / 127.5 - 1));
-    const sketches = Array.from({ length: meta.count }, (_, i) =>
-      Float32Array.from(sketch.subarray(i * SIZE * SIZE, (i + 1) * SIZE * SIZE)));
-    return { ...meta, images, sketches };
-  })();
-  return samples;
-}
+export const loadSamples = cached(async () => {
+  const get = async (name) => fetchOk(new URL(`../../data/${name}`, import.meta.url));
+  const [meta, imageBytes, sketchBytes] = await Promise.all([
+    get('samples.json').then((r) => r.json()),
+    get('samples.bin').then((r) => r.arrayBuffer()),
+    get('sketches.bin').then((r) => r.arrayBuffer()),
+  ]);
+  const bytes = new Uint8Array(imageBytes), sketch = new Uint8Array(sketchBytes);
+  if (bytes.length !== meta.count * PIXELS) throw new Error('samples.bin does not match samples.json');
+  const images = Array.from({ length: meta.count }, (_, i) =>
+    Float32Array.from(bytes.subarray(i * PIXELS, (i + 1) * PIXELS), (v) => v / 127.5 - 1));
+  const sketches = Array.from({ length: meta.count }, (_, i) =>
+    Float32Array.from(sketch.subarray(i * SIZE * SIZE, (i + 1) * SIZE * SIZE)));
+  return { ...meta, images, sketches };
+});

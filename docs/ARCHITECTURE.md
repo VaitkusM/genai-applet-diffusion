@@ -53,6 +53,7 @@ No framework and no build step: ES modules, one stylesheet, two custom elements.
 | `js/demos/*.js` | one module per demo; `image-common.js` is shared by the image demos |
 | `js/core/paths.js`, `samplers.js`, `mlp.js`, `train2d.js`, `data2d.js` | mirrors of the Python package |
 | `js/core/toy2d.js` | pretrained 2D models, trajectory helper |
+| `js/core/rng.js`, `fetch.js` | seeded random numbers; downloads that fail loudly and caches that retry |
 | `js/core/onnx.js`, `imagegen.js`, `image.js`, `tokenizer.js` | image models: loading, sampling, drawing, tokenizing |
 | `js/plot.js`, `ui.js`, `theme.js`, `i18n.js` | canvas plots, form controls, colours, translation |
 | `js/strings/{en,hu}.js` | all UI text |
@@ -60,17 +61,17 @@ No framework and no build step: ES modules, one stylesheet, two custom elements.
 | `models/`, `data/` | exported networks, 2D weights, dataset examples, listings |
 | `vendor/` | KaTeX, highlight.js, ONNX Runtime Web (pinned by `tools/fetch_vendor.sh`) |
 
-In the browser a model is a function `model(x, t, cond)` on flat `Float32Array`s that may return a promise. The samplers in `js/core/samplers.js` are async generators that yield after every step; demos draw intermediate states from these and stop a run by not continuing the iteration. Image models run in ONNX Runtime Web, on WebGPU where available and on single-threaded WebAssembly otherwise (static hosts cannot enable WebAssembly threads).
+In the browser a model is a function `model(x, t, cond)` on flat `Float32Array`s that may return a promise. The samplers in `js/core/samplers.js` are async generators that yield after every step; demos draw intermediate states from these. The 2D demos cancel a run with a version counter that is checked after every `await`; the image demos use the job runner in `demos/image-common.js`, which passes each job a `signal` and runs at most one job per demo. A job copies the settings it needs when it starts, because the controls stay live while it runs. Image models run in ONNX Runtime Web, on WebGPU where available and on single-threaded WebAssembly otherwise (static hosts cannot enable WebAssembly threads).
 
 ## How to …
 
-**Add a demo.** Create `site/js/demos/<name>.js` exporting `{ options, mount(body, options) }` (copy `noising.js`), add one line to `DEMOS` in `js/demo.js`, add `demo.<name>.title` and the other strings to both string files, and place `<gd-demo name="<name>">` in the chapter text of both languages. `tests/test_site.py` then opens it in both languages and fails on any console error.
+**Add a demo.** Create `site/js/demos/<name>.js` exporting `{ options, mount(body, options) }` (copy `noising.js`), add one line to `DEMOS` in `js/demo.js`, add `demo.<name>.title` and the other strings to both string files, and place `<gd-demo name="<name>">` in the chapter text of both languages. Give numeric options `min`/`max` (and `integer`), so that values from a URL cannot put the demo into an invalid state. Register theme redraws with `onTheme(draw, body)`. `tests/test_site.py` then opens the demo in both languages and fails on any console error.
 
 **Add a listing.** Mark the code in `diffusion/` with `# [snippet:name]` / `# [/snippet]`, run `uv run python -m tools.build_snippets`, and use `<gd-code snippet="name">` in both languages.
 
 **Change the mathematics.** Edit `diffusion/` and the mirror in `site/js/core/`, extend the unit tests, regenerate fixtures with `uv run python -m tools.make_fixtures`, run the tests.
 
-**Add or retrain an image model.** Add a line to `CONFIGS` in `diffusion/configs.py` (and a branch in `build_model` if it is a new kind), train with `scripts.train_image`, check with `scripts.evaluate`, export with `tools.export_models`. The export writes the manifest that the browser reads; a new conditioning type also needs a case in `tools/export_models.py::export_parts` and in `js/core/onnx.js::predict`.
+**Add or retrain an image model.** Add a line to `CONFIGS` in `diffusion/configs.py` (and a branch in `build_model` if it is a new kind), train with `scripts.train_image`, check with `scripts.evaluate`, export with `tools.export_models`. The export writes the manifest that the browser reads; a new conditioning type also needs a case in `tools/export_models.py::export_parts`, in `js/core/onnx.js::predict` and in `js/core/imagegen.js::nullCondition`. Demos name the models they use (for example `MODELS` in `demos/sampling-image.js`); add the new name there.
 
 **Add a language.** Add `site/content/<lang>/`, `site/js/strings/<lang>.js`, and the language to `LANGUAGES` in `js/i18n.js` and in `tests/test_site.py`.
 

@@ -11,7 +11,11 @@ const LABELS = [0, 2, 3, 5, 7, 9];
 const MODELS = [['unet_label', 'U-Net'], ['dit_label', 'DiT']];
 
 export default {
-  options: { steps: { default: 20 }, guidance: { default: 2 }, seed: { default: 1 } },
+  options: {
+    steps: { default: 20, min: 1, max: 50, integer: true },
+    guidance: { default: 2, min: 0, max: 6 },
+    seed: { default: 1, integer: true },
+  },
 
   async mount(body, options) {
     const state = { ...options };
@@ -20,20 +24,20 @@ export default {
     const all = rows.flatMap((r) => r.canvases);
 
     const runner = jobRunner(async (signal, report) => {
+      const { steps, guidance, seed } = state; // fixed for this run
       blank(all);
-      const x = noiseImages(LABELS.length, state.seed);
+      const x = noiseImages(LABELS.length, seed);
       for (const [r, [name, title]] of MODELS.entries()) {
         const model = await loadWithStatus(name, report);
         const began = performance.now();
         let calls = 0;
         const final = await generate(model, {
-          x, steps: state.steps, guidance: state.guidance, cond: LABELS, nullCond: nullCondition(model, LABELS.length),
-          seed: state.seed, signal,
-          onStep: ({ i, x0 }) => { calls = i + 1; report(`${title}: ${tr('ui.step', { i: i + 1, n: state.steps })}`); drawBatch(rows[r].canvases, x0); },
+          x, steps, guidance, cond: LABELS, nullCond: nullCondition(model, LABELS.length), seed, signal,
+          onStep: ({ i, x0 }) => { calls = i + 1; report(`${title}: ${tr('ui.step', { i: i + 1, n: steps })}`); drawBatch(rows[r].canvases, x0); },
         });
         if (!final) return '';
         drawBatch(rows[r].canvases, final);
-        const perImage = (performance.now() - began) / (calls * LABELS.length * (state.guidance === 1 ? 1 : 2));
+        const perImage = (performance.now() - began) / (calls * LABELS.length * (guidance === 1 ? 1 : 2));
         notes[r].textContent = tr('demo.arch-compare.note', {
           title, parameters: (model.info.parameters / 1e6).toFixed(2), ms: perImage.toFixed(1) });
       }
@@ -50,6 +54,6 @@ export default {
         slider({ label: tr('opt.guidance'), min: 1, max: 6, step: 0.5, value: state.guidance, format: (v) => v.toFixed(1), onInput: (v) => { state.guidance = v; } })),
       runner.status);
     blank(all);
-    runner.start();
+    runner.autostart(body);
   },
 };

@@ -33,7 +33,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { font-size: 17px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { font-size: 17px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--serif); line-height: 1.6; }
 a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 
@@ -123,7 +123,7 @@ gd-code { display: block; margin: 1.3rem 0; }
 
 /* ----------------------------------------------------------------- demos */
 
-gd-demo { display: block; margin: 1.6rem 0; min-height: 8rem; }
+gd-demo { display: block; margin: 1.6rem 0; min-height: 18rem; } /* placeholder height before the demo mounts */
 .demo { margin: 0; border: 1px solid var(--rule); border-radius: 6px; font-family: var(--sans); font-size: 0.8rem; background: var(--bg); }
 .demo > figcaption {
   display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
@@ -133,7 +133,7 @@ gd-demo { display: block; margin: 1.6rem 0; min-height: 8rem; }
 .demo-link { font-size: 0.72rem; color: var(--ink-3); text-decoration: none; white-space: nowrap; }
 .demo-link:hover { color: var(--ink); }
 .demo-body { padding: 0.8rem; }
-.demo-error { color: #c0392b; padding: 0.8rem; }
+.demo-error { color: var(--ink); border-left: 3px solid var(--c8); padding: 0.4rem 0.8rem; margin: 0.8rem; }
 
 .stage { display: grid; gap: 0.8rem; align-items: start; }
 .stage.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -145,7 +145,7 @@ gd-demo { display: block; margin: 1.6rem 0; min-height: 8rem; }
 .canvas-box { position: relative; width: 100%; }
 .canvas-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .canvas-box.framed { border: 1px solid var(--rule); border-radius: 4px; }
-canvas.pixels { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+canvas.pixels { image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: var(--panel); }
 
 .controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; align-items: center; margin-top: 0.8rem; }
 .control { display: flex; align-items: center; gap: 0.4rem; color: var(--ink-2); }
@@ -177,7 +177,7 @@ canvas.pixels { image-rendering: pixelated; image-rendering: crisp-edges; displa
 /* ----------------------------------------------------------------- embed */
 
 body.embed { padding: 0; }
-body.embed gd-demo { margin: 0; }
+body.embed gd-demo { margin: 0; min-height: 0; }
 body.embed .demo { border: none; border-radius: 0; }
 
 /* --------------------------------------------------------------- gallery */

@@ -50,7 +50,7 @@ export default {
     schedule: { default: 'linear', values: SCHEDULES },
     pred: { default: 'v', values: PRED_TYPES },
     time: { default: 'uniform', values: TIME_SAMPLING },
-    steps: { default: 3000 },
+    steps: { default: 3000, min: 100, max: 100000, integer: true },
     autostart: { default: false },
   },
 
@@ -253,7 +253,7 @@ export default {
       status);
 
     reset();
-    onTheme(drawAll);
+    onTheme(drawAll, body);
 
     // Do not train while the demo is off screen.
     new IntersectionObserver((entries) => {
