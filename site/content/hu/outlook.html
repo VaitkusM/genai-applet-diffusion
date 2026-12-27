@@ -3,8 +3,8 @@
 <ul>
   <li><strong>Látens tér.</strong> A legtöbb nagy modell nem a képpontokon dolgozik. Egy külön tanított autoenkóder tömöríti a képet, oldalanként jellemzően nyolcadára, és a diffúziós modell ennek látens reprezentációin tanul (Rombach és mtsai., 2022). Az oldalon leírtak változatlanul érvényesek, ha $x_0$ egy látens reprezentáció.</li>
   <li><strong>Méret.</strong> Kétmillió paraméter és 60 000 kép helyett több százmillió vagy több milliárd paraméter, a tanítóhalmazban pedig több százmillió vagy több milliárd képleírással ellátott kép; ehhez jönnek az előtanított szövegkódolók, amelyek maguk is hasonló méretűek.</li>
-  <li><strong>Zajszintek.</strong> Nagyobb felbontáson több zaj kell ugyanannyi információ megsemmisítéséhez, ezért az időpontok mintavételezése és a mintavételezési lépések $t = 1$ felé tolódnak (Esser és mtsai., 2024). Ezeket a tervezési döntéseket az EDM keretrendszer (Karras és mtsai., 2022) elemzi rendszerezetten.</li>
-  <li><strong>Kevesebb lépés.</strong> Magasabb rendű megoldókkal 10–20 lépés is elég; a desztilláció olyan tanulómodellt tanít, amelynek egy–négy lépés kell (konzisztenciamodellek, adverzariális desztilláció).</li>
+  <li><strong>Zajszintek.</strong> Nagyobb felbontáson több zaj kell ugyanannyi információ megsemmisítéséhez, ezért az időpontok mintavételezése és a mintavételezési lépések $t = 1$ felé tolódnak (Esser és mtsai., 2024). Ezeket a tervezési döntéseket az EDM keretrendszer (Karras és mtsai., 2022) elemzi módszeresen.</li>
+  <li><strong>Kevesebb lépés.</strong> Magasabb rendű megoldókkal 10–20 lépés is elég; a desztilláció olyan tanulómodellt tanít, amelynek 1–4 lépés kell (konzisztenciamodellek, adverzariális desztilláció).</li>
   <li><strong>Más modalitások.</strong> Sok videó-, hang- és 3D-modell ugyanezt a tanítási célfüggvényt és ugyanezeket a mintavételezőket használja, más adatreprezentáción.</li>
 </ul>
 

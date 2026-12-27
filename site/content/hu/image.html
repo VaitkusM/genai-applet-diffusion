@@ -4,12 +4,12 @@
 <h3>Térben illeszkedő feltételek: összefűzés</h3>
 <p>Ha a feltétel a kimenettel azonos méretű kép, amelynek képpontjai megfelelnek a kimenet képpontjainak (vázlat, él- vagy mélységtérkép, kis felbontású változat, részben kimaszkolt kép), akkor további bemeneti csatornákként hozzáfűzhető $x_t$-hez. A hálózatban semmi más nem változik.</p>
 <gd-code snippet="image_conditioned"></gd-code>
-<p>A demó modellje negyedik bemeneti csatornaként az egyes számjegyek vonalának maszkját kapta a tanítás során. A feltétel a színeket nem határozza meg, ezért más zajból más színek adódnak. Az irányítás ugyanúgy alkalmazható, mint eddig; az üres feltétel a csupa nulla kép.</p>
+<p>A demó modellje negyedik bemeneti csatornaként az egyes számjegyek vonalának maszkját kapta a tanítás során. A feltétel a színeket nem határozza meg, ezért más zajból más színek adódnak. Az irányítás ugyanúgy alkalmazható, mint eddig; az üres feltétel a csupa nullából álló kép.</p>
 <gd-demo name="sketch"></gd-demo>
 <p class="note">Ugyanezt a megoldást használják a képkitöltő (inpainting) modellek (bemenet: a maszkolt kép és a maszk), a szuperfelbontó modellek (a felnagyított kis felbontású kép) és az utasítás alapján szerkesztő modellek (a szerkesztendő kép). A ControlNet egy már betanított modellhez ad hozzá ilyen feltételt: a modell kódolójának egy tanítható másolata dolgozza fel a feltételt, és jellemzőtérképeit hozzáadja a befagyasztott modell jellemzőtérképeihez (Zhang és mtsai., 2023).</p>
 
 <h3>Újratanítás nélkül: indulás zajosított képből</h3>
-<p>Egy betanított modell a módosítása nélkül is kondicionálható képpel. Az SDEdit (Meng és mtsai., 2022) a megadott képet egy közbenső $t_0$ időpontig zajosítja, és onnan mintavételez. A zajosítást túlélő durva szerkezet megmarad, a többi újonnan generálódik. A kezdő időpont, amelyet általában erősségnek (strength) hívnak, a kettő közötti kompromisszumot állítja be: 0 közelében a kép változatlanul visszajön, 1 közelében nincs rá hatása. Más címkével vagy prompttal együtt ez az eljárás képszerkesztésre használható.</p>
+<p>Egy betanított modell a módosítása nélkül is kondicionálható képpel. Az SDEdit (Meng és mtsai., 2022) a megadott képet egy közbenső $t_0$ időpontig zajosítja, és onnan mintavételez. A zajosítást túlélő durva szerkezet megmarad, a többit a modell újra generálja. A kezdő időpont, amelyet általában erősségnek (strength) hívnak, a kettő közötti kompromisszumot állítja be: 0 közelében a kép változatlan marad, 1 közelében a képnek nincs hatása az eredményre. Más címkével vagy prompttal együtt ez az eljárás képszerkesztésre használható.</p>
 <gd-code snippet="sdedit"></gd-code>
 <gd-demo name="sdedit"></gd-demo>
 
@@ -20,4 +20,4 @@
 <p class="note">Az ismert tartomány csak a felülírt állapoton keresztül hat a generált tartományra, ezért előfordul, hogy a két rész nem illeszkedik egymáshoz, különösen kevés lépésnél vagy determinisztikus mintavételezőnél. A kifejezetten képkitöltésre tanított modellek, amelyek a maszkot és a képet összefűzve kapják meg, egységesebb eredményt adnak.</p>
 
 <h3>Képek promptként</h3>
-<p>Ha a feltétel térben nem illeszkedik a kimenethez, például egy alakot vagy egy stílust megadó referenciakép, akkor a szöveghez hasonlóan kezelhető: egy képkódoló tokenek sorozatává alakítja, amelyet a hálózat keresztfigyelemmel olvas (IP-Adapter; Ye és mtsai., 2023), vagy a transzformer sorozatába fűzött további tokenekként kap meg.</p>
+<p>Ha a feltétel térben nem illeszkedik a kimenethez, például egy szereplőt, tárgyat vagy stílust megadó referenciakép, akkor a szöveghez hasonlóan kezelhető: egy képkódoló tokenek sorozatává alakítja, amelyet a hálózat keresztfigyelemmel olvas (IP-Adapter; Ye és mtsai., 2023), vagy a transzformer sorozatába fűzött további tokenekként kap meg.</p>

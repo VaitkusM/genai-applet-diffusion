@@ -6,7 +6,7 @@
   <tr><td>tiszta minta, <code>"x0"</code></td><td>$x_0$</td><td>egyes, közvetlenül a képpontokon működő modellek</td></tr>
   <tr><td>sebesség, <code>"v"</code></td><td>$v = \dot\alpha_t\, x_0 + \dot\sigma_t\, \eps$</td><td>flow matching, Stable Diffusion 3, FLUX</td></tr>
 </table>
-<p>A sebesség az $x_t$ idő szerinti deriváltja a pálya mentén, rögzített $x_0$ és $\eps$ mellett. Lineáris ütemezésnél $v = \eps - x_0$, vagyis minden $t$-re ugyanaz. (Salimans és Ho, 2022, „$v$-predikciója” $\alpha_t \eps - \sigma_t x_0$; koszinuszütemezésnél ez az itteni sebesség $\pi/2$-vel osztva.)</p>
+<p>A sebesség az $x_t$ idő szerinti deriváltja a pálya mentén, rögzített $x_0$ és $\eps$ mellett. Lineáris ütemezésnél $v = \eps - x_0$, vagyis minden $t$-re ugyanaz. (Salimans és Ho 2022-es „$v$-predikciója”: $\alpha_t \eps - \sigma_t x_0$; koszinuszütemezésnél ez az itteni sebesség $\pi/2$-vel osztva.)</p>
 <gd-code snippet="target"></gd-code>
 <p>A veszteség a predikció és az $y$ célérték (a fenti három egyike) közötti átlagos négyzetes hiba, ahol $x_0$ az adatokból, $\eps$ Gauss-eloszlásból származik, $t$ pedig véletlen:</p>
 $$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \sigma_t \eps,\ t) - y \big\|^2 .$$
@@ -15,10 +15,10 @@ $$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \
 <h3>Mit tanul meg a hálózat</h3>
 <p>Sokféle $(x_0, \eps)$ pár adja ugyanazt az $x_t$-t, a hálózat pedig csak $x_t$-t látja. A négyzetes hibát a feltételes várható érték minimalizálja, ezért az optimális hálózat kimenete a célérték átlaga a bemenetével összeegyeztethető összes párra:</p>
 $$f^*(x, t) = \E\big[\, y \mid x_t = x \,\big].$$
-<p>$x_0$-predikciónál ez az $\E[x_0 \mid x_t]$ a posteriori várható érték, vagyis a legkisebb négyzetek értelmében legjobb zajtalanító. Véges $\{x_0^{(i)}\}$ adathalmazra zárt alakban felírható: a Bayes-tétel szerint minden adatpont $\gamma_i \propto \exp\!\big(-\|x - \alpha_t x_0^{(i)}\|^2 / 2\sigma_t^2\big)$ súlyt kap, a súlyok összege egyre normált, és $\E[x_0 \mid x_t = x] = \sum_i \gamma_i\, x_0^{(i)}$. A demó ezt a képletet értékeli ki. Nagy zajnál minden adatpont szóba jöhet, a predikció az adatok átlagához közeli; $t \to 0$ esetén a súlyok a legközelebbi pontra összpontosulnak.</p>
+<p>$x_0$-predikciónál ez az $\E[x_0 \mid x_t]$ a posteriori várható érték, vagyis a legkisebb négyzetek értelmében legjobb zajtalanító. Véges $\{x_0^{(i)}\}$ adathalmazra zárt alakban felírható: a Bayes-tétel szerint minden adatpont $\gamma_i \propto \exp\!\big(-\|x - \alpha_t x_0^{(i)}\|^2 / 2\sigma_t^2\big)$ súlyt kap, a súlyokat úgy normáljuk, hogy összegük 1 legyen, és $\E[x_0 \mid x_t = x] = \sum_i \gamma_i\, x_0^{(i)}$. A demó ezt a képletet értékeli ki. Nagy zajnál minden adatpont szóba jöhet, a predikció az adatok átlagához közeli; $t \to 0$ esetén a súlyok a legközelebbi pontra összpontosulnak.</p>
 <gd-demo name="posterior"></gd-demo>
 <p>$v$-predikciónál az optimum a <em>marginális sebesség</em>: $v^*(x, t) = \E[\dot\alpha_t x_0 + \dot\sigma_t \eps \mid x_t = x]$. A $\d x / \d t = v^*(x, t)$ közönséges differenciálegyenlet úgy mozgatja a mintákat, hogy ha $x_1 \sim p_1$, akkor $x_t \sim p_t$ minden $t$-re. Az egyes tanítópályák (lineáris ütemezésnél egyenes szakaszok) keresztezik egymást. A hálózat által megtanult sebességmező ezek lokális átlaga, és a trajektóriái nem keresztezik egymást. Erre az állításra épül a flow matching (Lipman és mtsai., 2023), és emiatt lehet a következő fejezetben egy közönséges differenciálegyenlet megoldásával mintát venni.</p>
-<p class="note">Ha egy hálózat véges adathalmazon pontosan elérné az optimumot, a tanítópontokat adná vissza. Az általánosítás abból fakad, hogy a hálózat a fenti képletet nem illeszti pontosan; hogy miben tér el tőle, az az architektúrán, a kapacitáson és a tanításon múlik.</p>
+<p class="note">Ha egy hálózat véges adathalmazon pontosan elérné az optimumot, a tanítópontokat adná vissza. Az általánosítás abból fakad, hogy a hálózat nem pontosan a fenti képletet valósítja meg; hogy miben tér el tőle, az az architektúrán, a kapacitáson és a tanításon múlik.</p>
 
 <h3>A három predikció egyenértékű</h3>
 <p>Adott $x_t$ mellett $\eps$, $x_0$ és $v$ bármelyike meghatározza a másik kettőt: $x_t = \alpha_t x_0 + \sigma_t \eps$ egy lineáris egyenlet az $(x_0, \eps)$ párra, a predikció pedig egy másodikat ad hozzá. Az alábbi mintavételezők minden predikciót az $(\hat x_0, \hat\eps)$ párra számolnak át.</p>
@@ -26,11 +26,11 @@ $$f^*(x, t) = \E\big[\, y \mid x_t = x \,\big].$$
 <p>A gyakorlatban két dologban különböznek.</p>
 <ul>
   <li><strong>Súlyozás.</strong> Rögzített $x_t$ mellett a hibák arányosak egymással: $\hat\eps - \eps = -(\alpha_t / \sigma_t)(\hat x_0 - x_0)$, lineáris ütemezésnél pedig $\hat v - v = -(\hat x_0 - x_0) / t$. Az egyik célértéken vett súlyozatlan veszteség egy másik célértéken súlyozott veszteség: $\|\hat\eps - \eps\|^2 = \mathrm{SNR}(t)\, \|\hat x_0 - x_0\|^2$. Az $\eps$-veszteség nagy zajnál kis súllyal veszi figyelembe $\hat x_0$ hibáját, az $x_0$-veszteség kis zajnál $\hat\eps$ hibáját.</li>
-  <li><strong>Numerikus viselkedés a végpontokban.</strong> $t = 1$-nél a bemenet maga a zaj, így az $\eps$-predikció semmit sem mond $x_0$-ról, és az $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ visszaszámolás nullával oszt. $t = 0$-nál ugyanez történik az $x_0$-predikcióval és $\hat\eps$-nal. Lineáris és koszinuszütemezésnél a sebesség mindkét végpontban jól viselkedik. Lineáris β ütemezésnél $\dot\sigma_t$ divergál $t = 0$-nál; ez az egyik oka annak, hogy a DDPM $\eps$-t becsli.</li>
+  <li><strong>Viselkedés a végpontokban.</strong> $t = 1$-nél a bemenet maga a zaj, így az $\eps$-predikció semmit sem mond $x_0$-ról, és az $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ visszaszámolás nullával oszt. $t = 0$-nál ugyanez történik az $x_0$-predikcióval és az $\hat\eps$ becsléssel. Lineáris és koszinuszütemezésnél a sebesség mindkét végpontban jól viselkedik. Lineáris β-ütemezésnél $\dot\sigma_t$ divergál $t = 0$-nál; ez az egyik oka annak, hogy a DDPM $\eps$-t becsli.</li>
 </ul>
 
 <h3>A tanítóciklus</h3>
-<p>Az időpontokat egyenletes eloszlásból húzzuk, vagy logit-normális eloszlásból, amely a közepes zajszintekre összpontosít, ahol a becslés a legnehezebb (Esser és mtsai., 2024). A mintavételezés a súlyok exponenciális mozgóátlagát használja, amely kevésbé ingadozik, mint maguk a súlyok.</p>
+<p>Az időpontokat egyenletes eloszlásból húzzuk, vagy logit-normális eloszlásból, amely a közepes zajszintekre koncentrálódik, ahol a becslés a legnehezebb (Esser és mtsai., 2024). A mintavételezés a súlyok exponenciális mozgóátlagát használja, amely kevésbé ingadozik, mint maguk a súlyok.</p>
 <gd-code snippet="sample_time"></gd-code>
 <gd-code snippet="ema"></gd-code>
 <gd-code snippet="train_loop"></gd-code>
@@ -39,4 +39,4 @@ $$f^*(x, t) = \E\big[\, y \mid x_t = x \,\big].$$
 <gd-code snippet="mlp"></gd-code>
 <gd-demo name="training-2d"></gd-demo>
 <p class="note">A veszteség nem csökken nulláig. A minimuma a célérték $x_t$ melletti feltételes szórásnégyzetének átlaga, amely pozitív, ha $x_t$ több adatponttal is összeegyeztethető. Az ellaposodott veszteséggörbe keveset mond a minták minőségéről; a mintákat kell megnézni.</p>
-<p class="note">A súlyozás két hatása a demóban is látszik. $x_0$-predikciónál a minták tömörebben helyezkednek el, mint az adatok: a kis zajnál elkövetett hibák súlya kicsi, és az utolsó lépések simított becslést adnak vissza. $\eps$-predikciónál és logit-normális időpontoknál az adatok egy része kimarad: ritkán sorsolódnak $t = 1$ közeli időpontok, pedig a mintavételezés innen indul, és $\hat x_0$ itt a legérzékenyebb $\hat\eps$ hibájára.</p>
+<p class="note">A súlyozás két hatása a demóban is látszik. $x_0$-predikciónál a minták tömörebben helyezkednek el, mint az adatok: a kis zajnál elkövetett hibák súlya kicsi, és az utolsó lépések simított becslést adnak vissza. $\eps$-predikciónál és logit-normális időpontoknál az adatok egy része kimarad: a $t = 1$-hez közeli időpontokat ritkán húzzuk, pedig a mintavételezés innen indul, és $\hat x_0$ itt a legérzékenyebb $\hat\eps$ hibájára.</p>

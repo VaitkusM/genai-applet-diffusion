@@ -2,7 +2,7 @@
 <p>A szöveges prompt változó tartalmú és hosszúságú sorozat, és a különböző szavak a kép különböző részeire vonatkoznak. A képhálózat ezért nem egyetlen vektorként kapja meg, hanem vektorok sorozataként, tokenenként eggyel.</p>
 
 <h3>Szövegből vektorok</h3>
-<p>A tokenizáló a promptot egész számú azonosítókra képezi le, a szövegkódoló pedig, amely maga is transzformer, az azonosítókat vektorokra. A kódoló önfigyelme (self-attention) révén minden vektor függhet a prompt többi szavától.</p>
+<p>A tokenizáló a promptot egész értékű azonosítókra képezi le, a szövegkódoló pedig, amely maga is transzformer, az azonosítókat vektorokra. A kódoló önfigyelme (self-attention) révén minden vektor függhet a prompt többi szavától.</p>
 <gd-code snippet="tokenize"></gd-code>
 <gd-code snippet="text_encoder"></gd-code>
 <p class="note">A nagy modellek előtanított, nagyméretű kódolókat használnak (CLIP: kép–képleírás párokon tanult; T5: szövegen tanult), és a súlyaikat befagyasztják. Egy ilyen kódoló sokkal több nyelvi adatot látott, mint amennyit a diffúziós modell tanítóhalmazának képleírásai tartalmaznak. Az oldal adathalmazának képleírásai egy 24 szavas nyelvtanból származnak („a thick yellow seven on a blue background”), ezért elegendő egy kétrétegű kódoló, amely a képmodellel együtt tanul.</p>
@@ -18,4 +18,4 @@
 <p>Az osztályozó nélküli irányítás változtatás nélkül alkalmazható. Tanításkor a képleírás helyére 0,1 valószínűséggel az üres prompt kerül; mintavételezéskor az üres prompt adja a feltétel nélküli predikciót. A <em>negatív prompt</em> ebben a szerepben váltja fel az üres promptot: az irányítás ekkor eltávolít attól, amit a negatív prompt leír.</p>
 <gd-demo name="text-to-image"></gd-demo>
 <p>A képek alatti térképek azt mutatják, hogy az egyes tokenekre a kép mely részei figyelnek. A számjegyet leíró szavak a számjegy vonalán kapnak figyelmet, a hátteret leíró szavak a fennmaradó területen.</p>
-<p class="note">A tanítóadatokból öt számjegy–szín kombináció kimaradt: a lila nulla, a zöld hármas, a sárga ötös, a piros hetes és a kék nyolcas. A modell ezeket is előállítja, mert a számjegyet és a színét külön tényezőként tanulta meg. Az ismert fogalmak nem látott kombinációkká való összetétele miatt hasznosabb a szöveges feltétel, mint az osztályok rögzített halmaza.</p>
+<p class="note">A tanítóadatokból öt számjegy–szín kombináció kimaradt: a lila nulla, a zöld hármas, a sárga ötös, a piros hetes és a kék nyolcas. A modell ezeket is előállítja, mert a számjegyet és a színét külön tényezőként tanulta meg. A szöveges feltétel azért hasznosabb az osztályok rögzített halmazánál, mert az ismert fogalmakat a tanítás során nem látott kombinációkká lehet összetenni.</p>
