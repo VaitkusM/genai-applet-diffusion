@@ -1,0 +1,33 @@
+[project]
+name = "genai-applet-diffusion"
+version = "0.1.0"
+description = "Teaching applet for diffusion and flow-matching generative models: PyTorch reference code and browser demos."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4",
+    "torchvision>=0.19",
+    "numpy",
+    "pillow",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "onnx",
+    "onnxruntime",
+    "onnxscript",
+    "playwright",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["browser: needs Playwright and Chromium (deselect with -m 'not browser')"]
+
+[tool.setuptools.packages.find]
+include = ["diffusion*"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

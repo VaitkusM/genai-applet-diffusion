@@ -1,0 +1,124 @@
+"""Shapes, initialisation properties and conditioning paths of the networks."""
+
+import pytest
+import torch
+
+from diffusion.models.dit import DiT, patchify, unpatchify
+from diffusion.models.embed import timestep_embedding
+from diffusion.models.mlp import MLP
+from diffusion.models.text_encoder import MAX_TOKENS, PAD, TextConditioned, TextEncoder, VOCAB, tokenize
+from diffusion.models.unet import ImageConditioned, UNet
+from diffusion.train import EMA, diffusion_loss, drop_condition, sample_time
+from diffusion.paths import get_schedule
+
+torch.manual_seed(0)
+X, T = torch.randn(3, 3, 32, 32), torch.rand(3)
+LABEL = torch.tensor([0, 9, 10])
+TOKENS = tokenize(["a thick red seven on a blue background", "green 3", ""])
+
+
+def test_timestep_embedding_distinguishes_times():
+    emb = timestep_embedding(torch.tensor([0.0, 0.5, 0.51, 1.0]), 128)
+    assert emb.shape == (4, 128)
+    assert (emb[1] - emb[2]).norm() > 1.0
+
+
+def test_patchify_roundtrip_and_layout():
+    x = torch.arange(2 * 3 * 8 * 8, dtype=torch.float32).view(2, 3, 8, 8)
+    patches = patchify(x, 4)
+    assert patches.shape == (2, 4, 48)
+    assert torch.equal(patches[0, 1].view(3, 4, 4), x[0, :, 0:4, 4:8])  # row-major patch order
+    assert torch.equal(unpatchify(patches, 4, 3), x)
+
+
+def test_tokenize():
+    assert TOKENS.shape == (3, MAX_TOKENS)
+    assert [VOCAB[i] for i in TOKENS[1, :2]] == ["green", "three"]
+    assert (TOKENS[2] == PAD).all()
+    assert tokenize(["unknown words here seven"])[0, 0] == VOCAB.index("seven")
+
+
+@pytest.mark.parametrize("make", [lambda: UNet(num_classes=10), lambda: DiT(num_classes=10)])
+def test_label_models(make):
+    model = make()
+    assert model(X, T, LABEL).shape == X.shape
+    assert torch.equal(model(X, T, None), model(X, T, torch.full((3,), 10)))  # None means the null label
+
+
+def test_zero_initialised_outputs():
+    assert DiT(num_classes=10)(X, T, LABEL).abs().max() == 0  # proj_out starts at zero
+    unet = UNet(num_classes=10)
+    assert all(block.conv2.weight.abs().max() == 0 for level in unet.down for block in level[:1])
+
+
+def test_dit_block_is_identity_at_init():
+    block = DiT().blocks[0]
+    tokens = torch.randn(2, 64, 128)
+    assert torch.equal(block(tokens, torch.randn(2, 128)), tokens)
+
+
+@pytest.mark.parametrize("make", [
+    lambda: UNet(context_dim=128),
+    lambda: DiT(text="joint", context_dim=128),
+    lambda: DiT(text="cross", context_dim=128),
+])
+def test_text_models_use_the_text(make):
+    model = TextConditioned(TextEncoder(dim=128), make())
+    for p in model.parameters():  # undo the zero initialisations so that the output depends on the input
+        if p.abs().max() == 0:
+            torch.nn.init.normal_(p, std=0.05)
+    out = model(X, T, TOKENS)
+    assert out.shape == X.shape
+    assert not torch.allclose(out[0], model(X[:1], T[:1], TOKENS[1:2])[0], atol=1e-5)
+
+
+def test_image_conditioned_model_uses_the_image():
+    model = ImageConditioned(UNet(in_channels=4))
+    torch.nn.init.normal_(model.network.conv_out.weight, std=0.05)
+    for level in list(model.network.down) + list(model.network.up) + [model.network.mid]:
+        for block in level:
+            if hasattr(block, "conv2"):
+                torch.nn.init.normal_(block.conv2.weight, std=0.05)
+    sketch = torch.rand(3, 1, 32, 32)
+    assert not torch.allclose(model(X, T, sketch), model(X, T, torch.zeros_like(sketch)), atol=1e-5)
+
+
+def test_mlp_layout():
+    model = MLP(num_classes=2)
+    x, t = torch.randn(5, 2), torch.rand(5)
+    assert model(x, t, torch.tensor([0, 1, 2, 0, 1])).shape == (5, 2)
+    assert model.layers[0].in_features == 2 + 32 + 3
+    assert torch.equal(model(x, t), model(x, t, torch.full((5,), 2)))
+
+
+def test_drop_condition_rate_and_shapes():
+    labels = torch.zeros(20000, dtype=torch.long)
+    assert abs((drop_condition(labels, 10, 0.1) == 10).float().mean().item() - 0.1) < 0.01
+    tokens = torch.ones(1000, MAX_TOKENS, dtype=torch.long)
+    dropped = drop_condition(tokens, PAD, 0.5)
+    rows = (dropped == PAD).all(dim=1) | (dropped == 1).all(dim=1)  # whole captions are dropped, never single tokens
+    assert rows.all() and 0.4 < (dropped == PAD).all(dim=1).float().mean() < 0.6
+    assert drop_condition(torch.ones(4, 1, 32, 32), 0.0, 1.0).abs().max() == 0
+
+
+def test_sample_time_ranges():
+    for kind in ("uniform", "logit_normal"):
+        t = sample_time(10000, kind)
+        assert t.min() >= 0 and t.max() <= 1
+    assert sample_time(10000, "logit_normal").sub(0.5).abs().mean() < sample_time(10000, "uniform").sub(0.5).abs().mean()
+
+
+def test_loss_decreases_and_ema_tracks():
+    torch.manual_seed(0)
+    model, schedule = MLP(), get_schedule("linear")
+    ema = EMA(model, decay=0.9)
+    opt = torch.optim.Adam(model.parameters(), lr=1e-2)
+    data = torch.randn(256, 2) * 0.1 + 1.0
+    losses = []
+    for _ in range(200):
+        loss = diffusion_loss(model, schedule, "v", data)
+        opt.zero_grad(); loss.backward(); opt.step(); ema.update(model)
+        losses.append(loss.item())
+    assert sum(losses[-20:]) < 0.5 * sum(losses[:20])
+    gap = sum((a - b).abs().sum() for a, b in zip(ema.model.parameters(), model.parameters()))
+    assert gap < 0.1 * sum(p.abs().sum() for p in model.parameters())
