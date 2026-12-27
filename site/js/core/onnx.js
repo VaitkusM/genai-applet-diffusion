@@ -53,12 +53,13 @@ function exclusive(task) {
 async function createSession(file, backend) {
   const bytes = new Uint8Array(await (await fetch(new URL(file, BASE))).arrayBuffer());
   try {
-    return await ort.InferenceSession.create(bytes, { executionProviders: [backend], graphOptimizationLevel: 'all' });
+    // logSeverityLevel 3 = errors only: hides the notice that a few small operators run on the CPU under WebGPU.
+    return await ort.InferenceSession.create(bytes, { executionProviders: [backend], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
   } catch (error) {
     if (backend === 'wasm') throw error;
     console.info(`WebGPU session failed (${error.message}); using WebAssembly`);
     backendPromise = Promise.resolve('wasm');
-    return ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+    return ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], logSeverityLevel: 3 });
   }
 }
 

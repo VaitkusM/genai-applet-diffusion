@@ -32,18 +32,22 @@ STEPS = 30
 def classifier(data):
     """A small CNN digit classifier for coloured MNIST, trained once and cached in runs/classifier.pt."""
     net = nn.Sequential(
-        nn.Conv2d(3, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-        nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-        nn.Conv2d(64, 128, 3, padding=1), nn.ReLU(), nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(128, 10)).to(DEVICE)
+        nn.Conv2d(3, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+        nn.Conv2d(32, 64, 3, padding=1), nn.BatchNorm2d(64), nn.ReLU(), nn.MaxPool2d(2),
+        nn.Conv2d(64, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(),
+        nn.Conv2d(128, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(),
+        nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(128, 10)).to(DEVICE)
     path = Path("runs/classifier.pt")
     if path.exists():
         net.load_state_dict(torch.load(path, map_location=DEVICE))
         return net.eval()
+    steps = 8000
     opt = torch.optim.Adam(net.parameters(), lr=2e-3)
-    for _ in range(3000):
+    decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
+    for _ in range(steps):
         batch = data.batch(256)
         loss = F.cross_entropy(net(batch["image"]), batch["label"])
-        opt.zero_grad(); loss.backward(); opt.step()
+        opt.zero_grad(); loss.backward(); opt.step(); decay.step()
     torch.save(net.state_dict(), path)
     return net.eval()
 
