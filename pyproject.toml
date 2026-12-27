@@ -23,6 +23,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["browser: needs Playwright and Chromium (deselect with -m 'not browser')"]
 
 [tool.setuptools.packages.find]

@@ -1,0 +1,56 @@
+{
+  "moons_linear_v": {
+    "file": "moons_linear_v.bin",
+    "dataset": "moons",
+    "schedule": "linear",
+    "pred_type": "v",
+    "num_classes": 2,
+    "hidden": 128,
+    "layers": 3
+  },
+  "moons_cosine_eps": {
+    "file": "moons_cosine_eps.bin",
+    "dataset": "moons",
+    "schedule": "cosine",
+    "pred_type": "eps",
+    "num_classes": 2,
+    "hidden": 128,
+    "layers": 3
+  },
+  "ring_linear_v": {
+    "file": "ring_linear_v.bin",
+    "dataset": "ring",
+    "schedule": "linear",
+    "pred_type": "v",
+    "num_classes": 8,
+    "hidden": 128,
+    "layers": 3
+  },
+  "ring_cosine_eps": {
+    "file": "ring_cosine_eps.bin",
+    "dataset": "ring",
+    "schedule": "cosine",
+    "pred_type": "eps",
+    "num_classes": 8,
+    "hidden": 128,
+    "layers": 3
+  },
+  "spirals_linear_v": {
+    "file": "spirals_linear_v.bin",
+    "dataset": "spirals",
+    "schedule": "linear",
+    "pred_type": "v",
+    "num_classes": 2,
+    "hidden": 128,
+    "layers": 3
+  },
+  "spirals_cosine_eps": {
+    "file": "spirals_cosine_eps.bin",
+    "dataset": "spirals",
+    "schedule": "cosine",
+    "pred_type": "eps",
+    "num_classes": 2,
+    "hidden": 128,
+    "layers": 3
+  }
+}
