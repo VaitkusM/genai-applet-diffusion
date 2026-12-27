@@ -46,7 +46,9 @@ No framework and no build step: ES modules, one stylesheet, two custom elements.
 
 | Path | Role |
 |---|---|
-| `index.html`, `js/main.js` | course page: loads `content/<lang>/<chapter>.html`, typesets math (KaTeX), builds the contents list |
+| `index.html`, `js/main.js` | course page: the two block diagrams, the navigation bar and the panel; loads `content/<lang>/<topic>.html` when a block is selected and keeps visited panels (hidden) so that demos keep their state |
+| `js/pipeline.js` | the diagrams as data (`PIPELINES`: blocks with positions and topics, wires as point lists) and their rendering |
+| `js/math.js` | KaTeX with the page's macros |
 | `embed.html`, `js/embed.js` | one demo, for iframes; reports its height with `postMessage` |
 | `gallery.html`, `js/gallery.js` | all demos with options and embed code |
 | `js/demo.js` | `<gd-demo>` (lazy mounting, options from attributes) and `<gd-code>` (listing with highlighting); the registry `DEMOS` |
@@ -57,7 +59,7 @@ No framework and no build step: ES modules, one stylesheet, two custom elements.
 | `js/core/onnx.js`, `imagegen.js`, `image.js`, `tokenizer.js` | image models: loading, sampling, drawing, tokenizing |
 | `js/plot.js`, `ui.js`, `theme.js`, `i18n.js` | canvas plots, form controls, colours, translation |
 | `js/strings/{en,hu}.js` | all UI text |
-| `content/{en,hu}/*.html` | chapter text |
+| `content/{en,hu}/*.html` | one file per topic (`TOPICS` in `js/main.js`), plus `lead.html` for the page title |
 | `models/`, `data/` | exported networks, 2D weights, dataset examples, listings |
 | `vendor/` | KaTeX, highlight.js, ONNX Runtime Web (pinned by `tools/fetch_vendor.sh`) |
 
@@ -65,7 +67,11 @@ In the browser a model is a function `model(x, t, cond)` on flat `Float32Array`s
 
 ## How to …
 
-**Add a demo.** Create `site/js/demos/<name>.js` exporting `{ options, mount(body, options) }` (copy `noising.js`), add one line to `DEMOS` in `js/demo.js`, add `demo.<name>.title` and the other strings to both string files, and place `<gd-demo name="<name>">` in the chapter text of both languages. Give numeric options `min`/`max` (and `integer`), so that values from a URL cannot put the demo into an invalid state. Register theme redraws with `onTheme(draw, body)`. `tests/test_site.py` then opens the demo in both languages and fails on any console error.
+**Add or move a block.** Blocks are entries of `PIPELINES` in `js/pipeline.js`: an id, a position in a 1000-unit-wide drawing, and the topic it opens. Add the strings `block.<id>` and `block.<id>.sub` (TeX between `$…$`) in both languages. Several blocks can open the same topic.
+
+**Add a topic.** Add its id to `TOPICS` in `js/main.js` (the order is the reading order of the navigation bar and of `?view=all`), write `content/en/<id>.html` and `content/hu/<id>.html` (start with an `<h2>`; then text, `<gd-demo>`, `<gd-code>`), add `topic.<id>` to both string files, and point a block at it. Refer to other topics with `<a href="#id">`; do not write "the previous section", since topics are read in any order.
+
+**Add a demo.** Create `site/js/demos/<name>.js` exporting `{ options, mount(body, options) }` (copy `noising.js`), add one line to `DEMOS` in `js/demo.js`, add `demo.<name>.title` and the other strings to both string files, and place `<gd-demo name="<name>">` in a topic file of both languages. Give numeric options `min`/`max` (and `integer`), so that values from a URL cannot put the demo into an invalid state. Register theme redraws with `onTheme(draw, body)`. `tests/test_site.py` then opens the demo in both languages and fails on any console error.
 
 **Add a listing.** Mark the code in `diffusion/` with `# [snippet:name]` / `# [/snippet]`, run `uv run python -m tools.build_snippets`, and use `<gd-code snippet="name">` in both languages.
 

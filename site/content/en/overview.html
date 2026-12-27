@@ -1,12 +1,9 @@
-<h1>Diffusion and flow matching</h1>
-<p class="lead">A generative model turns random noise into samples of data. Diffusion and flow-matching models do this gradually: a network is trained to remove a small amount of noise, and sampling applies it many times. This page covers the method from the noising process to text- and image-conditioned sampling, with the PyTorch code and with models that run in the browser.</p>
-
+<h2>Overview</h2>
 <h3>Setting</h3>
 <p>We are given samples $x_0 \in \R^d$ from an unknown data distribution $p_\text{data}$ and want to draw new ones. All models here are built on one construction: mix a data sample with Gaussian noise $\eps \sim \N(0, I)$,</p>
 $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad t \in [0, 1],$$
 <p>where $\alpha_t$ falls from 1 to 0 and $\sigma_t$ rises from 0 to 1. At $t = 0$ this is data, at $t = 1$ it is pure noise. A network is trained to predict, from $x_t$ and $t$, the components of the mixture. Sampling starts from noise at $t = 1$ and uses the network to move step by step to $t = 0$.</p>
 <p>DDPM-style diffusion and flow matching (rectified flow) are two instances of this construction. They differ in the choice of $\alpha_t, \sigma_t$ and in which quantity the network predicts.</p>
-
 <h3>Notation</h3>
 <table class="plain">
   <tr><th>Symbol</th><th>Meaning</th><th>In the code</th></tr>
@@ -20,6 +17,5 @@ $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad t \in [0, 1],$$
   <tr><td>$w$</td><td>guidance scale</td><td><code>guidance</code></td></tr>
 </table>
 <p class="note">Conventions differ between papers. DDPM counts time in integer steps $1..T$ and writes $\sqrt{\bar\alpha_t}$ for our $\alpha_t$. Much of the flow-matching literature puts noise at $t = 0$ and data at $t = 1$. Here $t = 0$ is always data.</p>
-
 <h3>Code and models</h3>
 <p>Every listing on this page is cut from the Python package <code>diffusion/</code> in the <a href="https://github.com/VaitkusM/genai-applet-diffusion">repository</a>; the file name above a listing links to its source. The package is small enough to read in full. The demos on points in the plane train and sample an MLP with three hidden layers directly in the browser. The image demos run networks with about two to three million parameters that were trained with the listed code on a coloured variant of MNIST (32×32 pixels, with generated captions) and exported unchanged.</p>

@@ -1,0 +1,4 @@
+<h2>A feltétel elhagyása</h2>
+<p>Az osztályozó nélküli irányításhoz (lásd: <a href="#guidance">Irányítás</a>) a feltételes predikció mellett feltétel nélküli predikció is kell. Mindkettőt ugyanaz a hálózat adja: tanítás közben a minták egy véletlen részében (itt 10%-ában) a feltétel helyére a $\varnothing$ üres feltétel kerül. Az üres feltétel címkénél egy külön osztályindex, szövegnél az üres prompt, vázlatnál a csupa nullából álló kép. A hálózat így a feltétel nélküli predikciót is megtanulja.</p>
+<gd-demo name="dropout"></gd-demo>
+<gd-code snippet="drop_condition"></gd-code>

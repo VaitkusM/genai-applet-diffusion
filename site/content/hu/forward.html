@@ -1,11 +1,10 @@
-<h2>Zajosítási pályák</h2>
+<h2>Zajosítás</h2>
 <p>Az előre irányú folyamat minden $t$ időponthoz megadja az adatminta egy zajos változatát:</p>
 $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad \eps \sim \N(0, I).$$
 <p>Rögzített $x_0$ mellett a zajos minta Gauss-eloszlású: $p_t(x_t \mid x_0) = \N(\alpha_t x_0,\ \sigma_t^2 I)$. Az adatokra átlagolva ebből a $p_t(x_t) = \int p_t(x_t \mid x_0)\, p_\text{data}(x_0)\, \d x_0$ peremeloszlás adódik. Az $\alpha_0 = 1, \sigma_0 = 0$ és $\alpha_1 = 0, \sigma_1 = 1$ peremfeltételekből $p_0 = p_\text{data}$ és $p_1 = \N(0, I)$ következik: a $p_t$ eloszláscsalád valószínűségi pálya, amely az adateloszlást egy könnyen mintavételezhető eloszlással köti össze.</p>
 <p>Az $x_t$ bármely $t$-re közvetlenül mintavételezhető, a korábbi időpontok szimulálása nélkül. A $p_1$ eloszlás nem függ az adatoktól, ezért a generálás innen indulhat.</p>
 <gd-code snippet="add_noise"></gd-code>
 <gd-demo name="noising"></gd-demo>
-
 <h3>Ütemezések</h3>
 <p>Az $(\alpha_t, \sigma_t)$ pár neve zajütemezés. Három gyakori választás:</p>
 <ul>
@@ -15,7 +14,6 @@ $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad \eps \sim \N(0, I).$$
 </ul>
 <gd-code snippet="schedules"></gd-code>
 <gd-code snippet="schedule_ddpm"></gd-code>
-
 <h3>Jel–zaj viszony</h3>
 <p>Azt, hogy a hálózat mit lát a $t$ időpontban, a jel–zaj viszony határozza meg: $\mathrm{SNR}(t) = \alpha_t^2 / \sigma_t^2$. Ha két ütemezés jel–zaj viszonya a $t$, illetve a $t'$ időpontban megegyezik, akkor zajos mintáik csak egy konstans szorzóban térnek el: $x_t / \alpha_t = x_0 + (\sigma_t / \alpha_t)\, \eps$. Az ütemezés tehát két dolgot rögzít: az $x_t$ skáláját, és azt, hogy a zajszintek tartománya hogyan oszlik el a $t \in [0, 1]$ intervallumon. Az utóbbin múlik, hogy az egyes zajszintekre mennyi tanítás és hány mintavételezési lépés jut.</p>
 <gd-demo name="snr"></gd-demo>

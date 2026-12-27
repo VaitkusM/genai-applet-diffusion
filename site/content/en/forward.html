@@ -1,11 +1,10 @@
-<h2>Noising paths</h2>
+<h2>Adding noise</h2>
 <p>The forward process defines, for every time $t$, a noised version of a data sample:</p>
 $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad \eps \sim \N(0, I).$$
 <p>Given $x_0$, the noised sample is Gaussian: $p_t(x_t \mid x_0) = \N(\alpha_t x_0,\ \sigma_t^2 I)$. Averaged over the data it has the marginal distribution $p_t(x_t) = \int p_t(x_t \mid x_0)\, p_\text{data}(x_0)\, \d x_0$. The boundary conditions $\alpha_0 = 1, \sigma_0 = 0$ and $\alpha_1 = 0, \sigma_1 = 1$ give $p_0 = p_\text{data}$ and $p_1 = \N(0, I)$: the family $p_t$ is a path of distributions from the data to a distribution we can sample.</p>
 <p>$x_t$ can be sampled directly for any $t$, without simulating earlier times, and $p_1$ does not depend on the data, so generation can start from it.</p>
 <gd-code snippet="add_noise"></gd-code>
 <gd-demo name="noising"></gd-demo>
-
 <h3>Schedules</h3>
 <p>The pair $(\alpha_t, \sigma_t)$ is called the noise schedule. Three common choices:</p>
 <ul>
@@ -15,7 +14,6 @@ $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad \eps \sim \N(0, I).$$
 </ul>
 <gd-code snippet="schedules"></gd-code>
 <gd-code snippet="schedule_ddpm"></gd-code>
-
 <h3>Signal-to-noise ratio</h3>
 <p>What the network sees at time $t$ is determined by the signal-to-noise ratio $\mathrm{SNR}(t) = \alpha_t^2 / \sigma_t^2$. If two schedules have the same SNR at times $t$ and $t'$, their noised samples differ only by a constant factor: $x_t / \alpha_t = x_0 + (\sigma_t / \alpha_t)\, \eps$. A schedule therefore fixes two things: the scale of $x_t$, and how the range of noise levels is distributed over $t \in [0, 1]$. The second decides how much training and how many sampling steps each noise level receives.</p>
 <gd-demo name="snr"></gd-demo>

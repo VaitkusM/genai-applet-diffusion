@@ -1,0 +1,5 @@
+<h2>Az időpont sorsolása</h2>
+<p>Minden tanítómintát a saját, véletlenül sorsolt $t$ időpontjáig zajosítunk, így egyetlen hálózat tanulja meg az összes zajszintet. Az időpontokat egyenletes eloszlásból húzzuk, vagy logit-normális eloszlásból, amely a közepes zajszintekre koncentrálódik, ahol a becslés a legnehezebb (Esser és mtsai., 2024).</p>
+<gd-code snippet="sample_time"></gd-code>
+<gd-demo name="time-sampling"></gd-demo>
+<p>A $t$ eloszlása a veszteséget a zajszintek szerint súlyozza: a gyakrabban sorsolt zajszinteket a hálózat pontosabban tanulja meg.</p>

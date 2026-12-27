@@ -1,18 +1,15 @@
-<h2>Architektúrák</h2>
+<h2>Hálózat</h2>
 <p>A hálózat egy zajos bemenetből, egy időpontból és egy feltételből a bemenettel azonos alakú kimenetet állít elő. Egyrészt a teljes kép információját össze kell kapcsolnia, mert nagy zajnál csak a globális szerkezet állítható helyre. Másrészt meg kell őriznie a finom térbeli részleteket, mert kis zajnál a tiszta kép alig tér el a bemenettől, és a predikciónak képpontonként pontosnak kell lennie. Két architektúracsalád használatos: a konvolúciós U-Net és a transzformer.</p>
-
 <h3>Időbeágyazás</h3>
 <p>Mindkettő vektorként kapja meg a $t$ értékét. A skalárból mértani sorozatot alkotó frekvenciájú szinuszok és koszinuszok lesznek, ahogyan a transzformerek pozíciókódolásában, az eredmény pedig egy kis MLP-n halad át. Ha van osztálycímke, annak beágyazása ehhez a vektorhoz adódik.</p>
 <gd-code snippet="timestep_embedding"></gd-code>
 <gd-demo name="time-embedding"></gd-demo>
-
 <h3>U-Net</h3>
 <p>Az U-Net több felbontáson dolgozza fel a képet. A kódoló csökkenti a felbontást és növeli a jellemzőtérképek csatornaszámát, a dekódoló ezt visszafordítja, az átkötések (skip connection) pedig a kódoló jellemzőtérképeit a dekódoló azonos felbontású szintjére vezetik. Az építőelem a két konvolúcióból álló reziduális blokk. A kondicionáló vektor minden blokkba belép: egy lineáris réteg csatornánként egy skálatényezőt és egy eltolást számol belőle, amelyeket a blokk a második normalizálás után alkalmaz.</p>
 <gd-code snippet="resblock"></gd-code>
 <p>Kis felbontáson, ahol kevés a pozíció, figyelemrétegek teszik lehetővé, hogy minden pozíció minden másikból olvashasson. Szöveggel kondicionált modellben egy második figyelemréteg a szövegtokenekből olvas (lásd: <a href="#text">Szöveges feltétel</a>).</p>
 <gd-code snippet="attnblock"></gd-code>
 <gd-code snippet="unet"></gd-code>
-
 <h3>Diffúziós transzformer</h3>
 <p>A diffúziós transzformer (DiT; Peebles és Xie, 2023) a képet foltokra (patch) vágja, minden foltot egy tokenre képez le, pozícióbeágyazást ad hozzájuk, majd egyetlen felbontáson transzformerblokkok sorozatát alkalmazza. Végül egy lineáris réteg a tokeneket visszaalakítja foltokká.</p>
 <gd-code snippet="patchify"></gd-code>
@@ -20,7 +17,6 @@
 <gd-code snippet="ditblock"></gd-code>
 <gd-code snippet="dit"></gd-code>
 <gd-demo name="architecture"></gd-demo>
-
 <h3>Összehasonlítás</h3>
 <p>Az alábbi két modell ugyanazon az adathalmazon, ugyanazzal a veszteséggel tanult. A konvolúció eleve tartalmazza a lokalitást és az eltolás-ekvivarianciát, ami kis méretben előny. A transzformer kevesebb feltevéssel él, és az adatok, illetve a paraméterek számának növelésével jobban skálázódott. A mai nagy, szövegből képet vagy videót generáló modellek transzformerek.</p>
 <gd-demo name="arch-compare"></gd-demo>

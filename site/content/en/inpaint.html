@@ -1,0 +1,5 @@
+<h2>Inpainting without retraining</h2>
+<p>To fill a region of an image with an unconditional or label-conditional model (Y. Song et al., 2021; Lugmayr et al., 2022), sample as usual, and after every step overwrite the known region with the given image noised to the current level. The model sees a state that is consistent with the known content and completes the rest.</p>
+<gd-code snippet="inpaint"></gd-code>
+<gd-demo name="inpaint"></gd-demo>
+<p class="note">The known region influences the generated one only through the overwritten state, so the two parts can fail to match, more so with few steps or a deterministic sampler. Models trained for inpainting with concatenated mask and image give more coherent results.</p>

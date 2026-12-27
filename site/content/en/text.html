@@ -1,19 +1,16 @@
 <h2>Text conditioning</h2>
 <p>A text prompt is a sequence of variable content and length, and different words concern different parts of the image. It is therefore passed to the image network as a sequence of vectors, one per token, and not as a single vector.</p>
-
 <h3>From text to vectors</h3>
 <p>A tokenizer maps the prompt to integer ids, and a text encoder, a transformer, maps the ids to vectors. Self-attention in the encoder lets each vector depend on the other words of the prompt.</p>
 <gd-code snippet="tokenize"></gd-code>
 <gd-code snippet="text_encoder"></gd-code>
 <p class="note">Production models use large pretrained encoders (CLIP, trained on image–caption pairs; T5, trained on text) and keep them frozen. Such an encoder has seen far more language than the captions of the diffusion training set contain. The captions of this page's dataset come from a grammar of 24 words (“a thick yellow seven on a blue background”), so a two-layer encoder trained together with the image model is sufficient.</p>
-
 <h3>Feeding the sequence to the image network</h3>
 <p><strong>Cross-attention.</strong> An attention layer whose queries come from the image positions and whose keys and values come from the text tokens. Every image position reads a weighted mixture of token vectors, with weights that depend on what the position currently contains. This is the mechanism of Stable Diffusion's U-Net; our U-Net uses it at the 16×16 and 8×8 resolutions.</p>
 <gd-code snippet="attention"></gd-code>
 <p><strong>Joint attention.</strong> In a transformer the text tokens can be appended to the image tokens, and the ordinary self-attention then runs over the joint sequence. Information flows in both directions, so the text representation is updated along with the image. Stable Diffusion 3 and FLUX work this way. SD3 keeps separate weights for the two kinds of token; FLUX does so in its first blocks and shares them in the rest; our DiT shares them throughout.</p>
 <p>The encoder and the image network are wrapped into one model, called like all others:</p>
 <gd-code snippet="text_conditioned"></gd-code>
-
 <h3>Guidance with text</h3>
 <p>Classifier-free guidance applies unchanged. During training the caption is replaced by the empty prompt with probability 0.1; during sampling the empty prompt provides the unconditional prediction. A <em>negative prompt</em> replaces the empty prompt in that role: guidance then pushes away from what the negative prompt describes.</p>
 <gd-demo name="text-to-image"></gd-demo>

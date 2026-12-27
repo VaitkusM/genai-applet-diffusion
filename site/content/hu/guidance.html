@@ -1,12 +1,5 @@
-<h2>Kondicionálás és irányítás</h2>
-<p>Ha adott osztályba tartozó, adott leírásnak megfelelő vagy adott képpel összhangban álló mintát szeretnénk generálni, a hálózat a $c$ feltételt további bemenetként kapja meg: $f_\theta(x_t, t, c)$. A tanítás csak annyiban változik, hogy az adatok $(x_0, c)$ párokból állnak; a hálózat ekkor az $\E[\,y \mid x_t, c\,]$ feltételes várható értéket közelíti, az előző fejezet mintavételezői pedig a $p(x_0 \mid c)$ eloszlásból adnak mintákat.</p>
-<p>Osztálycímke esetén a legegyszerűbb megoldás osztályonként egy tanult vektor, amely az idő beágyazásához adódik hozzá (lásd: <a href="#architectures">Architektúrák</a>).</p>
-<gd-code snippet="label_embedding"></gd-code>
-
-<h3>Osztályozó nélküli irányítás</h3>
-<p>A feltételes modell mintái gyakran csak lazán követik a feltételt. Az osztályozó nélküli irányítás (classifier-free guidance; Ho és Salimans, 2022) ezt a kapcsolatot erősíti. Egyetlen hálózat tanul meg egyszerre egy feltételes és egy feltétel nélküli modellt úgy, hogy a tanítóminták egy részében (itt 10%-ában) a feltétel helyére üres feltétel kerül:</p>
-<gd-code snippet="drop_condition"></gd-code>
-<p>Mintavételezéskor mindkét predikciót kiszámítjuk, és extrapolálunk belőlük:</p>
+<h2>Osztályozó nélküli irányítás</h2>
+<p>A feltételes modell mintái gyakran csak lazán követik a feltételt. Az osztályozó nélküli irányítás (classifier-free guidance; Ho és Salimans, 2022) a feltétel hatását erősíti. Olyan hálózatot használ, amelyet egyszerre feltételes és feltétel nélküli modellként tanítottunk (lásd: <a href="#dropout">A feltétel elhagyása</a>). Mintavételezéskor mindkét predikciót kiszámítjuk, és extrapolálunk belőlük:</p>
 $$\tilde f = f_\theta(x_t, t, \varnothing) + w\, \big( f_\theta(x_t, t, c) - f_\theta(x_t, t, \varnothing) \big).$$
 <gd-code snippet="guided"></gd-code>
 <p>$w = 0$ a feltétel nélküli, $w = 1$ a feltételes modellt adja. $w > 1$ esetén a predikció még tovább tolódik abba az irányba, amerre a feltétel módosítja. A képlet mindhárom predikciótípusra ugyanaz, mert ezeket affin leképezések kapcsolják össze.</p>

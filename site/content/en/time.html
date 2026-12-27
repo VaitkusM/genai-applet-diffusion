@@ -1,0 +1,5 @@
+<h2>Sampling the time</h2>
+<p>Every training sample is noised to its own time $t$, drawn at random, so that a single network learns all noise levels. Times are drawn uniformly, or from a logit-normal distribution that concentrates on intermediate noise levels, where the prediction is hardest (Esser et al., 2024).</p>
+<gd-code snippet="sample_time"></gd-code>
+<gd-demo name="time-sampling"></gd-demo>
+<p>The distribution of $t$ weights the loss over noise levels: levels that are drawn more often are fitted better.</p>

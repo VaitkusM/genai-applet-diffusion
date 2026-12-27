@@ -1,0 +1,12 @@
+<h2>A tiszta minta és a zaj becslése</h2>
+<p>Adott $x_t$ mellett $\eps$, $x_0$ és $v$ bármelyike meghatározza a másik kettőt: $x_t = \alpha_t x_0 + \sigma_t \eps$ egy lineáris egyenlet az $(x_0, \eps)$ párra, a predikció pedig egy másodikat ad hozzá. A mintavételezők minden predikciót az $(\hat x_0, \hat\eps)$ párra számolnak át.</p>
+<gd-code snippet="to_x0_eps"></gd-code>
+<p>A gyakorlatban két dologban különböznek.</p>
+<ul>
+  <li><strong>Súlyozás.</strong> Rögzített $x_t$ mellett a hibák arányosak egymással: $\hat\eps - \eps = -(\alpha_t / \sigma_t)(\hat x_0 - x_0)$, lineáris ütemezésnél pedig $\hat v - v = -(\hat x_0 - x_0) / t$. Az egyik célértéken vett súlyozatlan veszteség egy másik célértéken súlyozott veszteség: $\|\hat\eps - \eps\|^2 = \mathrm{SNR}(t)\, \|\hat x_0 - x_0\|^2$. Az $\eps$-veszteség nagy zajnál kis súllyal veszi figyelembe $\hat x_0$ hibáját, az $x_0$-veszteség kis zajnál $\hat\eps$ hibáját.</li>
+  <li><strong>Viselkedés a végpontokban.</strong> $t = 1$-nél a bemenet maga a zaj, így az $\eps$-predikció semmit sem mond $x_0$-ról, és az $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ visszaszámolás nullával oszt. $t = 0$-nál ugyanez történik az $x_0$-predikcióval és az $\hat\eps$ becsléssel. Lineáris és koszinuszütemezésnél a sebesség mindkét végpontban jól viselkedik. Lineáris β-ütemezésnél $\dot\sigma_t$ divergál $t = 0$-nál; ez az egyik oka annak, hogy a DDPM $\eps$-t becsli.</li>
+</ul>
+<p>A korai lépésekben $\hat x_0$ elmosódott, mert sok lehetséges kép átlaga; ezek a lépések a durva szerkezetet döntik el. A kései lépések a részleteket adják hozzá.</p>
+<p>Ugyanezek a mintavételezők képeken. A felső sor az $x_t$ állapot, az alsó sor a belőle számolt $\hat x_0$ becslés.</p>
+<gd-demo name="sampling-image"></gd-demo>
+<p class="note">Az $\eps$-t becslő modell nem tudja megtenni az első lépést $t = 1$-nél, mert ott $\hat x_0$ nincs értelmezve. A kód az ilyen modelleket $t = 0.99$-ről indítja; a DDPM-implementációk ezzel egyenértékű módon az előre irányú folyamatot fejezik be valamivel a tiszta zaj előtt.</p>

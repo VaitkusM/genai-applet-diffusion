@@ -12,7 +12,10 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 LANGUAGES = ["en", "hu"]
-CHAPTERS = re.search(r"CHAPTERS = \[(.*?)\]", (SITE / "js/main.js").read_text()).group(1).replace("'", "").replace(" ", "").split(",")
+# Topic files (one per diagram block) plus the page lead.
+TOPICS = re.search(r"TOPICS = \[(.*?)\]", (SITE / "js/main.js").read_text(), flags=re.S).group(1).replace("'", "").split(",")
+TOPICS = [t.strip() for t in TOPICS if t.strip()]
+CHAPTERS = TOPICS + ["lead"]
 DEMOS = re.findall(r"^\s*'([\w-]+)': \(\) => import", (SITE / "js/demo.js").read_text(), flags=re.M)
 # Demos that run an image model: slower, and they need site/models/*.onnx.
 IMAGE_DEMOS = {"sampling-image", "guidance-image", "arch-compare", "text-to-image", "sketch", "sdedit", "inpaint"}
@@ -23,7 +26,7 @@ def string_keys(lang):
 
 
 def structure(lang, chapter):
-    """The sequence of demos, listings, headings and formulas of a chapter: the part that must not depend on the language."""
+    """The sequence of demos, listings, headings and formulas of a topic file: the part that must not depend on the language."""
     html = (SITE / "content" / lang / f"{chapter}.html").read_text()
     items = []
     for match in re.finditer(r"<gd-demo[^>]*>|<gd-code[^>]*>|<h[123]|\$\$.*?\$\$|\$[^$]+\$", html, flags=re.S):
@@ -32,8 +35,10 @@ def structure(lang, chapter):
     return items
 
 
-def test_chapter_and_demo_lists():
-    assert len(CHAPTERS) == 9 and len(DEMOS) >= 15
+def test_topic_and_demo_lists():
+    assert len(TOPICS) == 17 and len(DEMOS) >= 18
+    for lang in LANGUAGES:
+        assert sorted(f.stem for f in (SITE / "content" / lang).glob("*.html")) == sorted(CHAPTERS)
     for name in DEMOS:
         assert (SITE / "js/demos" / f"{name}.js").exists(), name
 
@@ -98,17 +103,64 @@ def open_page(browser, url, wait_for, state="visible"):
     return page, problems
 
 
+def test_every_diagram_block_has_a_topic_and_strings():
+    pipeline = (SITE / "js/pipeline.js").read_text()
+    keys = set(string_keys("en"))
+    for block in re.findall(r"\{ id: '([\w-]+)'", pipeline):
+        assert f"block.{block}" in keys and f"block.{block}.sub" in keys, block
+    used = set(re.findall(r"topic: '([\w-]+)'", pipeline))
+    assert used <= set(TOPICS), used - set(TOPICS)
+    assert set(TOPICS) - used == {"overview", "outlook"}  # every other topic is reachable from a block
+    for topic in TOPICS:
+        assert f"topic.{topic}" in keys, topic
+
+
+def test_links_between_topics_resolve():
+    for lang in LANGUAGES:
+        for chapter in CHAPTERS:
+            html = (SITE / "content" / lang / f"{chapter}.html").read_text()
+            for target in re.findall(r'href="#([\w-]+)"', html):
+                assert target in TOPICS, f"{lang}/{chapter}: #{target}"
+
+
 @pytest.mark.browser
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_course_page_loads(browser, server, lang):
-    page, problems = open_page(browser, f"{server}/site/index.html?lang={lang}", "html[data-ready]")
-    assert page.locator("section[id] > h2").count() == len(CHAPTERS) - 1
-    assert page.locator(".katex").count() > 50
+def test_course_page_with_all_topics_loads(browser, server, lang):
+    page, problems = open_page(browser, f"{server}/site/index.html?lang={lang}&view=all", "html[data-ready]")
+    assert page.locator("#panel > section.topic").count() == len(TOPICS)
+    assert page.locator(".pipeline-drawing .block").count() == 19
+    assert page.locator(".katex").count() > 80
     assert page.locator(".katex-error").count() == 0
     assert page.locator("gd-code").count() == page.locator("gd-code pre").count() > 20  # every listing rendered
     assert page.evaluate("document.documentElement.lang") == lang
+    assert not re.search(r"\b(block|topic|pipeline|site)\.[\w.-]+", page.locator("#content").inner_text()), "untranslated key"
     page.close()
     assert not problems, problems
+
+
+@pytest.mark.browser
+def test_selecting_blocks_switches_the_panel(browser, server):
+    page, problems = open_page(browser, f"{server}/site/index.html?lang=en", "html[data-ready]")
+    visible = lambda: page.evaluate("[...document.querySelectorAll('#panel > section:not([hidden])')].map(s => s.dataset.topic)")
+    pressed = lambda: page.evaluate("[...document.querySelectorAll('.block[aria-pressed=true]')].map(b => b.dataset.topic)")
+    assert visible() == ["overview"] and pressed() == []
+    page.click(".pipeline-drawing button[data-topic=forward] >> nth=0")
+    page.wait_for_selector("#topic-forward:not([hidden])")
+    assert visible() == ["forward"] and set(pressed()) == {"forward"} and page.url.endswith("#forward")
+    assert page.locator("#topics a.active").inner_text() == "Add noise"
+    assert -5 < page.evaluate("document.getElementById('topics').getBoundingClientRect().top") < 5  # the panel is in view
+    page.keyboard.press("Tab")  # blocks are buttons: keyboard users can reach and activate them
+    page.focus(".pipeline-drawing button[data-topic=network] >> nth=0")
+    page.keyboard.press("Enter")
+    page.wait_for_selector("#topic-network:not([hidden])")
+    assert visible() == ["network"] and len(pressed()) == 2  # the network block appears in both diagrams
+    page.click("#topic-network .pager a >> nth=1")  # "Next"
+    page.wait_for_selector("#topic-target:not([hidden])")
+    page.go_back()
+    page.wait_for_selector("#topic-network:not([hidden])")
+    assert visible() == ["network"]
+    page.close()
+    assert not [p for p in problems if "in the manifest" not in p], problems
 
 
 @pytest.mark.browser
@@ -214,10 +266,10 @@ def test_embedded_demo_reports_a_height_that_can_shrink(browser, server):
 
 
 @pytest.mark.browser
-def test_deep_link_lands_on_its_section(browser, server):
+def test_deep_link_opens_its_topic(browser, server):
     page, problems = open_page(browser, f"{server}/site/index.html?lang=en#text", "html[data-ready]")
-    page.wait_for_timeout(4000)  # demos near the target mount and change the layout
-    top = page.evaluate("document.getElementById('text').getBoundingClientRect().top")
-    assert -50 < top < 400, top
+    page.wait_for_timeout(1500)
+    assert page.evaluate("[...document.querySelectorAll('#panel > section:not([hidden])')].map(s => s.dataset.topic)") == ["text"]
+    assert -5 < page.evaluate("document.getElementById('topics').getBoundingClientRect().top") < 5
     page.close()
     assert not [p for p in problems if "in the manifest" not in p], problems

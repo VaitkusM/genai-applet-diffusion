@@ -1,0 +1,18 @@
+<h2>Prediction target</h2>
+<p>To reverse the forward process we need an estimate, for a noisy $x_t$, of the data it came from. A network $f_\theta(x_t, t)$ is trained to produce it by regression. There are three common choices of what it predicts:</p>
+<table class="plain">
+  <tr><th>Prediction</th><th>Target</th><th>Used by</th></tr>
+  <tr><td>noise, <code>"eps"</code></td><td>$\eps$</td><td>DDPM, Stable Diffusion 1.x</td></tr>
+  <tr><td>clean sample, <code>"x0"</code></td><td>$x_0$</td><td>some pixel-space models</td></tr>
+  <tr><td>velocity, <code>"v"</code></td><td>$v = \dot\alpha_t\, x_0 + \dot\sigma_t\, \eps$</td><td>flow matching, Stable Diffusion 3, FLUX</td></tr>
+</table>
+<p>The velocity is the time derivative of $x_t$ along the path with $x_0$ and $\eps$ held fixed. For the linear schedule it is $v = \eps - x_0$, the same for all $t$. (The “$v$-prediction” of Salimans and Ho, 2022, is $\alpha_t \eps - \sigma_t x_0$; for the cosine schedule this is our velocity divided by $\pi/2$.)</p>
+<gd-code snippet="target"></gd-code>
+<h3>What the network learns</h3>
+<p>Many pairs $(x_0, \eps)$ produce the same $x_t$, and the network sees only $x_t$. The minimiser of a squared error is the conditional mean, so the optimal network outputs the average target over all pairs consistent with its input:</p>
+$$f^*(x, t) = \E\big[\, y \mid x_t = x \,\big].$$
+<p>For $x_0$-prediction this is the posterior mean $\E[x_0 \mid x_t]$, the best denoiser in the least-squares sense. For a finite dataset $\{x_0^{(i)}\}$ it can be written down: by Bayes' rule each data point gets a weight $\gamma_i \propto \exp\!\big(-\|x - \alpha_t x_0^{(i)}\|^2 / 2\sigma_t^2\big)$, normalised to sum to one, and $\E[x_0 \mid x_t = x] = \sum_i \gamma_i\, x_0^{(i)}$. The demo evaluates this formula. At high noise every data point is plausible and the prediction is close to the mean of the data; as $t \to 0$ the weights concentrate on the nearest point.</p>
+<gd-demo name="posterior"></gd-demo>
+<p>For $v$-prediction the optimum is the <em>marginal velocity</em> $v^*(x, t) = \E[\dot\alpha_t x_0 + \dot\sigma_t \eps \mid x_t = x]$. The ordinary differential equation $\d x / \d t = v^*(x, t)$ transports samples such that, if $x_1 \sim p_1$, then $x_t \sim p_t$ for all $t$. The individual training paths (straight lines, for the linear schedule) cross each other; the field that the network learns is their local average, and its trajectories do not cross. This is the statement that flow matching rests on (Lipman et al., 2023), and the reason why sampling can be done by solving an ODE (see <a href="#step">Sampling step</a>).</p>
+<p class="note">A network trained on a finite dataset to the exact optimum would reproduce the training points. Generalisation comes from the network not fitting the formula above exactly; its architecture, capacity and training decide how it deviates.</p>
+<p>Given $x_t$, each of the three predictions determines the other two; the conversion is described under <a href="#convert">Estimates</a>.</p>

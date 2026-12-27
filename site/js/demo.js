@@ -1,6 +1,7 @@
 // The <gd-demo> and <gd-code> custom elements.
 //
 //   <gd-demo name="noising" schedule="cosine"></gd-demo>
+//   (optional: heading="<string key>" replaces the demo's default title)
 //   <gd-code snippet="add_noise"></gd-code>
 //
 // A demo is a module in js/demos/ that default-exports
@@ -16,7 +17,10 @@ import { language, t } from './i18n.js';
 import { el } from './ui.js';
 
 export const DEMOS = {
+  'dataset': () => import('./demos/dataset.js'),
   'noising': () => import('./demos/noising.js'),
+  'time-sampling': () => import('./demos/time-sampling.js'),
+  'dropout': () => import('./demos/dropout.js'),
   'snr': () => import('./demos/snr.js'),
   'posterior': () => import('./demos/posterior.js'),
   'training-2d': () => import('./demos/training-2d.js'),
@@ -78,7 +82,7 @@ class GdDemo extends HTMLElement {
       href: new URL(`../embed.html?demo=${name}&lang=${language()}${this.optionQuery()}`, import.meta.url).href,
     }, t('ui.open'));
     this.replaceChildren(el('figure', { class: 'demo' },
-      el('figcaption', {}, el('span', { class: 'demo-title' }, t(`demo.${name}.title`)), link), body));
+      el('figcaption', {}, el('span', { class: 'demo-title' }, t(this.getAttribute('heading') ?? `demo.${name}.title`)), link), body));
     try {
       if (!DEMOS[name]) throw new Error(`unknown demo "${name}"`);
       const module = (await DEMOS[name]()).default;
@@ -91,7 +95,7 @@ class GdDemo extends HTMLElement {
   }
 
   optionQuery() {
-    return [...this.attributes].filter((a) => a.name !== 'name' && a.name !== 'class' && a.name !== 'style')
+    return [...this.attributes].filter((a) => !['name', 'class', 'style', 'heading'].includes(a.name))
       .map((a) => `&${encodeURIComponent(a.name)}=${encodeURIComponent(a.value)}`).join('');
   }
 }

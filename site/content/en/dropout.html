@@ -1,0 +1,4 @@
+<h2>Dropping the condition</h2>
+<p>Classifier-free guidance (see <a href="#guidance">Guidance</a>) needs an unconditional prediction next to the conditional one. Both come from the same network: during training the condition is replaced by a null value $\varnothing$ in a random fraction of the samples (10% here). The null value is an extra class index for labels, the empty prompt for text, and an all-zero image for a sketch. The network then also learns the prediction without the condition.</p>
+<gd-demo name="dropout"></gd-demo>
+<gd-code snippet="drop_condition"></gd-code>

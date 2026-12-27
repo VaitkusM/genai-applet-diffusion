@@ -1,19 +1,16 @@
 <h2>Szöveges feltétel</h2>
 <p>A szöveges prompt változó tartalmú és hosszúságú sorozat, és a különböző szavak a kép különböző részeire vonatkoznak. A képhálózat ezért nem egyetlen vektorként kapja meg, hanem vektorok sorozataként, tokenenként eggyel.</p>
-
 <h3>Szövegből vektorok</h3>
 <p>A tokenizáló a promptot egész értékű azonosítókra képezi le, a szövegkódoló pedig, amely maga is transzformer, az azonosítókat vektorokra. A kódoló önfigyelme (self-attention) révén minden vektor függhet a prompt többi szavától.</p>
 <gd-code snippet="tokenize"></gd-code>
 <gd-code snippet="text_encoder"></gd-code>
 <p class="note">A nagy modellek előtanított, nagyméretű kódolókat használnak (CLIP: kép–képleírás párokon tanult; T5: szövegen tanult), és a súlyaikat befagyasztják. Egy ilyen kódoló sokkal több nyelvi adatot látott, mint amennyit a diffúziós modell tanítóhalmazának képleírásai tartalmaznak. Az oldal adathalmazának képleírásai egy 24 szavas nyelvtanból származnak („a thick yellow seven on a blue background”), ezért elegendő egy kétrétegű kódoló, amely a képmodellel együtt tanul.</p>
-
 <h3>A sorozat bevezetése a képhálózatba</h3>
 <p><strong>Keresztfigyelem (cross-attention).</strong> Olyan figyelemréteg, amelynek lekérdezései a képpozíciókból, kulcsai és értékei a szövegtokenekből származnak. Minden képpozíció a tokenvektorok súlyozott keverékét olvassa ki, a súlyok pedig attól függnek, hogy a pozíció éppen mit tartalmaz. Így működik a Stable Diffusion U-Netje; az itteni U-Net a 16×16-os és a 8×8-as felbontáson használja.</p>
 <gd-code snippet="attention"></gd-code>
 <p><strong>Közös figyelem (joint attention).</strong> Transzformerben a szövegtokenek a képtokenek után fűzhetők, és a szokásos önfigyelem ekkor a közös sorozaton fut. Az információ mindkét irányban áramlik, így a képpel együtt a szöveg reprezentációja is frissül. Így működik a Stable Diffusion 3 és a FLUX. Az SD3 a kétféle tokenhez külön súlyokat tart fenn; a FLUX csak az első blokkjaiban, a többiben közösek a súlyok; az itteni DiT-ben végig közösek.</p>
 <p>A kódolót és a képhálózatot egyetlen modell fogja össze, amely ugyanúgy hívható, mint az összes többi:</p>
 <gd-code snippet="text_conditioned"></gd-code>
-
 <h3>Irányítás szöveggel</h3>
 <p>Az osztályozó nélküli irányítás változtatás nélkül alkalmazható. Tanításkor a képleírás helyére 0,1 valószínűséggel az üres prompt kerül; mintavételezéskor az üres prompt adja a feltétel nélküli predikciót. A <em>negatív prompt</em> ebben a szerepben váltja fel az üres promptot: az irányítás ekkor eltávolít attól, amit a negatív prompt leír.</p>
 <gd-demo name="text-to-image"></gd-demo>

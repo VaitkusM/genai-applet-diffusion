@@ -1,0 +1,9 @@
+<h2>Data</h2>
+<p>Training needs samples $x_0$ of the data and, for a conditional model, a condition $c$ for each sample. Two kinds of data are used on this page.</p>
+<ul>
+  <li><strong>Points in the plane.</strong> Three two-dimensional distributions with class labels. A model for them trains in the browser in seconds, and every quantity (data, noise, trajectories, velocity fields) can be drawn directly.</li>
+  <li><strong>Coloured MNIST.</strong> MNIST digits at 32×32 pixels, scaled to $[-1, 1]$, with a random digit colour, a different background colour and a thin or thick stroke. Each image comes with three conditions: its class label, a caption generated from its attributes, and the mask of its stroke (the “sketch”).</li>
+</ul>
+<gd-demo name="dataset"></gd-demo>
+<p>Captions are built from a grammar of 24 words. Parts of the description are left out at random, so that the model also learns from partial prompts.</p>
+<gd-code snippet="caption"></gd-code>

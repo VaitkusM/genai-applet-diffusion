@@ -1,12 +1,5 @@
-<h2>Conditioning and guidance</h2>
-<p>To generate a sample of a given class, of a given description, or consistent with a given image, the network receives the condition $c$ as a further input: $f_\theta(x_t, t, c)$. Training is unchanged except that data comes in pairs $(x_0, c)$; the network then approximates $\E[\,y \mid x_t, c\,]$, and the samplers of the previous section produce samples of $p(x_0 \mid c)$.</p>
-<p>For a class label the simplest mechanism is a learned vector per class, added to the embedding of the time (see <a href="#architectures">Architectures</a>).</p>
-<gd-code snippet="label_embedding"></gd-code>
-
-<h3>Classifier-free guidance</h3>
-<p>Samples of a conditional model often follow the condition only loosely. Classifier-free guidance (Ho and Salimans, 2022) strengthens it. One network is trained as both a conditional and an unconditional model, by replacing the condition with a null value in a fraction of the training samples (10% here):</p>
-<gd-code snippet="drop_condition"></gd-code>
-<p>At sampling time both predictions are computed and extrapolated:</p>
+<h2>Classifier-free guidance</h2>
+<p>Samples of a conditional model often follow the condition only loosely. Classifier-free guidance (Ho and Salimans, 2022) strengthens the influence of the condition. It uses a network trained as both a conditional and an unconditional model (see <a href="#dropout">Dropping the condition</a>). At sampling time both predictions are computed and extrapolated:</p>
 $$\tilde f = f_\theta(x_t, t, \varnothing) + w\, \big( f_\theta(x_t, t, c) - f_\theta(x_t, t, \varnothing) \big).$$
 <gd-code snippet="guided"></gd-code>
 <p>With $w = 0$ this is the unconditional model, with $w = 1$ the conditional one. For $w > 1$ the prediction is pushed further in the direction in which the condition changes it. The formula is the same for all three prediction types, because they are related by affine maps.</p>

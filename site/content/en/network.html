@@ -1,18 +1,15 @@
-<h2>Architectures</h2>
+<h2>Network</h2>
 <p>The network maps a noisy input, a time and a condition to an output of the same shape as the input. It must combine information across the whole image, since at high noise only global structure is recoverable, and keep fine spatial detail, since at low noise the clean image differs from the input by little and the prediction must be accurate per pixel. Two families are in use: convolutional U-Nets and transformers.</p>
-
 <h3>Time embedding</h3>
 <p>Both receive $t$ as a vector. The scalar is expanded into sines and cosines at geometrically spaced frequencies, as in the positional encoding of transformers, and passed through a small MLP. A class label, if present, is embedded and added to this vector.</p>
 <gd-code snippet="timestep_embedding"></gd-code>
 <gd-demo name="time-embedding"></gd-demo>
-
 <h3>U-Net</h3>
 <p>A U-Net processes the image at several resolutions. An encoder reduces the resolution and widens the feature maps, a decoder reverses this, and skip connections carry the encoder's feature maps to the decoder at equal resolution. The building block is a residual block of two convolutions. The conditioning vector enters every block: a linear layer maps it to a scale and a shift per channel, applied after the second normalisation.</p>
 <gd-code snippet="resblock"></gd-code>
 <p>At low resolutions, where the number of positions is small, attention layers let every position read from every other position. In a text-conditioned model a second attention layer reads from the text tokens (see <a href="#text">Text conditioning</a>).</p>
 <gd-code snippet="attnblock"></gd-code>
 <gd-code snippet="unet"></gd-code>
-
 <h3>Diffusion transformer</h3>
 <p>A diffusion transformer (DiT; Peebles and Xie, 2023) cuts the image into patches, maps each patch to a token, adds a position embedding and applies a stack of transformer blocks at a single resolution. A linear layer maps the tokens back to patches.</p>
 <gd-code snippet="patchify"></gd-code>
@@ -20,7 +17,6 @@
 <gd-code snippet="ditblock"></gd-code>
 <gd-code snippet="dit"></gd-code>
 <gd-demo name="architecture"></gd-demo>
-
 <h3>Comparison</h3>
 <p>Both models below were trained on the same data with the same loss. Convolutions build in locality and translation equivariance, which helps at small scale; transformers make fewer assumptions and have scaled better with data and parameters. Current large text-to-image and video models are transformers.</p>
 <gd-demo name="arch-compare"></gd-demo>

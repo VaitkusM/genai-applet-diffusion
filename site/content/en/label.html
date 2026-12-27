@@ -1,0 +1,6 @@
+<h2>Conditioning on a class label</h2>
+<p>To generate a sample of a given class, of a given description, or consistent with a given image, the network receives the condition $c$ as a further input: $f_\theta(x_t, t, c)$. Training is unchanged except that data comes in pairs $(x_0, c)$; the network then approximates $\E[\,y \mid x_t, c\,]$, and the same samplers produce samples of $p(x_0 \mid c)$.</p>
+<p>For a class label the simplest mechanism is a learned vector per class, added to the embedding of the time (see <a href="#network">Network</a>).</p>
+<gd-code snippet="label_embedding"></gd-code>
+<p>The demo samples the label-conditional U-Net without guidance. The label fixes the digit; colours and stroke are left to chance. Some samples do not show the requested digit clearly, which is what guidance addresses.</p>
+<gd-demo name="guidance-image" scales="1" label="3" heading="demo.label-image.title"></gd-demo>

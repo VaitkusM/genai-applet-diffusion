@@ -1,0 +1,6 @@
+<h2>Initial state</h2>
+<p>Sampling starts from pure noise, $x_1 \sim \N(0, I)$: this is the end of the forward process, and it does not depend on the data. Different noise gives different samples; with a deterministic sampler the noise fixes the sample completely.</p>
+<h3>Without retraining: start from a noised image</h3>
+<p>A trained model can be conditioned on an image without any change to it. SDEdit (Meng et al., 2022) noises the given image to an intermediate time $t_0$ and samples from there. The coarse structure that survives the noise is kept, the rest is generated anew. The start time, usually called strength, sets the trade-off: near 0 the image is returned unchanged, near 1 it is ignored. Combined with a different label or prompt this edits an image.</p>
+<gd-code snippet="sdedit"></gd-code>
+<gd-demo name="sdedit"></gd-demo>

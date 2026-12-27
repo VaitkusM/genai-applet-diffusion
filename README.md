@@ -7,7 +7,7 @@ An interactive introduction to diffusion and flow-matching generative models for
 It consists of
 
 - a small PyTorch package, `diffusion/`: noise schedules, the training loss, samplers, classifier-free guidance, a U-Net, a DiT, a text encoder, and conditioning on labels, text and images. It is written to be read; every code listing on the page is cut from it.
-- a static website, `site/`: the course text with fifteen interactive demos. Demos on 2D point sets train and sample a small MLP in the browser. Image demos run the networks trained with `diffusion/` on coloured MNIST (32×32, with generated captions), exported to ONNX.
+- a static website, `site/`. The page is two block diagrams, one training step and the sampling loop. Selecting a block opens its explanation, a live illustration and the code of that block. Illustrations on 2D point sets train and sample a small MLP in the browser; those on images run the networks trained with `diffusion/` on coloured MNIST (32×32, with generated captions), exported to ONNX.
 
 Topics: noising paths and schedules · training targets (ε, x₀, velocity) · deterministic and stochastic sampling · label conditioning and classifier-free guidance · U-Net and DiT · text conditioning (cross-attention, joint attention) · image conditioning (concatenation, SDEdit, inpainting).
 
@@ -23,7 +23,7 @@ python3 -m http.server -d site 8000      # then open http://localhost:8000
 
 Any static file server works. Opening `index.html` from the file system does not, because browsers do not load ES modules from `file://`.
 
-URL parameters of every page: `lang=en|hu`, `theme=light|dark`, `present=1` (larger type for projection), `backend=wasm` (do not use WebGPU).
+URL parameters of every page: `lang=en|hu`, `theme=light|dark`, `present=1` (larger type for projection), `backend=wasm` (do not use WebGPU). The course page also takes `view=all` (all blocks below each other, for reading and printing), and its address carries the open block, for example `index.html?lang=hu#guidance`.
 
 ## Embed a demo in another page
 

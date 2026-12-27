@@ -1,12 +1,9 @@
-<h1>Diffúzió és flow matching</h1>
-<p class="lead">A generatív modell véletlen zajból állít elő az adatokhoz hasonló mintákat. A diffúziós és a flow matching modellek ezt fokozatosan teszik: egy hálózat megtanulja, hogyan távolítható el egy kevés zaj, a mintavételezés pedig ezt a hálózatot alkalmazza sokszor egymás után. Az oldal a módszert a zajosítási folyamattól a szöveggel és képpel kondicionált mintavételezésig tárgyalja, a PyTorch-kóddal és a böngészőben futó modellekkel együtt.</p>
-
+<h2>Áttekintés</h2>
 <h3>A feladat</h3>
 <p>Adottak az $x_0 \in \R^d$ minták, amelyek egy ismeretlen $p_\text{data}$ adateloszlásból származnak; a cél új minták előállítása ugyanebből az eloszlásból. Az itt szereplő összes modell egyetlen konstrukcióra épül: az adatmintát Gauss-zajjal, $\eps \sim \N(0, I)$, keverjük össze,</p>
 $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad t \in [0, 1],$$
 <p>ahol $\alpha_t$ 1-ről 0-ra csökken, $\sigma_t$ pedig 0-ról 1-re nő. $t = 0$-nál ez maga az adat, $t = 1$-nél tiszta zaj. A hálózat azt tanulja meg, hogy $x_t$ és $t$ alapján megbecsülje a keverék összetevőit. A mintavételezés $t = 1$-nél zajból indul, és a hálózat segítségével lépésenként halad $t = 0$-ig.</p>
 <p>A DDPM típusú diffúzió és a flow matching (rectified flow) ennek a konstrukciónak két speciális esete. Abban különböznek, hogyan választják meg az $\alpha_t, \sigma_t$ együtthatókat, és hogy a hálózat melyik mennyiséget becsli.</p>
-
 <h3>Jelölések</h3>
 <table class="plain">
   <tr><th>Jel</th><th>Jelentés</th><th>A kódban</th></tr>
@@ -20,6 +17,5 @@ $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad t \in [0, 1],$$
   <tr><td>$w$</td><td>az irányítás erőssége</td><td><code>guidance</code></td></tr>
 </table>
 <p class="note">A jelölések cikkenként eltérnek. A DDPM az időt egész lépésekben számolja ($1..T$), és $\sqrt{\bar\alpha_t}$-vel jelöli azt, ami itt $\alpha_t$. A flow matching irodalmának nagy része a zajt teszi $t = 0$-ba és az adatot $t = 1$-be. Ezen az oldalon $t = 0$ mindig az adat.</p>
-
 <h3>Kód és modellek</h3>
 <p>Az oldal minden kódrészlete a <code>diffusion/</code> Python-csomagból származik, amely a <a href="https://github.com/VaitkusM/genai-applet-diffusion">repozitóriumban</a> található; a kódrészlet fölötti fájlnév a forrásra mutat. A csomag elég kicsi ahhoz, hogy teljes egészében végigolvasható legyen. A síkbeli pontokon működő demók egy három rejtett rétegű MLP-t tanítanak, és abból vesznek mintát közvetlenül a böngészőben. A képeken működő demók körülbelül két-három millió paraméteres hálózatokat futtatnak. Ezeket az itt közölt kóddal tanítottuk az MNIST egy színes változatán (32×32 képpont, generált képleírásokkal), és változtatás nélkül exportáltuk a böngészőbe.</p>

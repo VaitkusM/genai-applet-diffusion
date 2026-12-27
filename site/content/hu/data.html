@@ -1,0 +1,9 @@
+<h2>Adatok</h2>
+<p>A tanításhoz az adatok $x_0$ mintái kellenek, feltételes modellnél pedig minden mintához egy $c$ feltétel is. Ezen az oldalon kétféle adat szerepel.</p>
+<ul>
+  <li><strong>Pontok a síkban.</strong> Három kétdimenziós eloszlás osztálycímkékkel. Ezeken a böngészőben másodpercek alatt tanítható modell, és minden mennyiség (adat, zaj, trajektóriák, sebességmezők) közvetlenül kirajzolható.</li>
+  <li><strong>Színes MNIST.</strong> 32×32 képpontos, $[-1, 1]$-re skálázott MNIST-számjegyek véletlen számjegyszínnel, ettől eltérő háttérszínnel és vékony vagy vastag vonallal. Minden képhez három feltétel tartozik: az osztálycímkéje, az attribútumaiból generált képleírás és a számjegy vonalának maszkja (a „vázlat”).</li>
+</ul>
+<gd-demo name="dataset"></gd-demo>
+<p>A képleírások egy 24 szavas nyelvtanból épülnek fel. A leírás egyes részei véletlenszerűen kimaradnak, így a modell hiányos promptokból is tanul.</p>
+<gd-code snippet="caption"></gd-code>

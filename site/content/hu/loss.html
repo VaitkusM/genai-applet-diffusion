@@ -1,0 +1,14 @@
+<h2>Veszteség és tanítóciklus</h2>
+<p>A veszteség a predikció és az $y$ célérték (a fenti három egyike) közötti átlagos négyzetes hiba, ahol $x_0$ az adatokból, $\eps$ Gauss-eloszlásból származik, $t$ pedig véletlen:</p>
+$$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \sigma_t \eps,\ t) - y \big\|^2 .$$
+<gd-code snippet="loss"></gd-code>
+<h3>A tanítóciklus</h3>
+<p>A mintavételezés a súlyok exponenciális mozgóátlagát használja, amely kevésbé ingadozik, mint maguk a súlyok.</p>
+<gd-code snippet="ema"></gd-code>
+<gd-code snippet="train_loop"></gd-code>
+<p>A <code>null</code> és a <code>p_drop</code> argumentum a feltételes tanításhoz tartozik; magyarázatuk <a href="#dropout">A feltétel elhagyása</a> című részben található.</p>
+<p>A demó ezt a ciklust futtatja a böngészőben, az alábbi hálózaton. A pontok az aktuális modell mintái, mindig ugyanabból a zajból generálva.</p>
+<gd-code snippet="mlp"></gd-code>
+<gd-demo name="training-2d"></gd-demo>
+<p class="note">A veszteség nem csökken nulláig. A minimuma a célérték $x_t$ melletti feltételes szórásnégyzetének átlaga, amely pozitív, ha $x_t$ több adatponttal is összeegyeztethető. Az ellaposodott veszteséggörbe keveset mond a minták minőségéről; a mintákat kell megnézni.</p>
+<p class="note">A súlyozás két hatása a demóban is látszik. $x_0$-predikciónál a minták tömörebben helyezkednek el, mint az adatok: a kis zajnál elkövetett hibák súlya kicsi, és az utolsó lépések simított becslést adnak vissza. $\eps$-predikciónál és logit-normális időpontoknál az adatok egy része kimarad: a $t = 1$-hez közeli időpontokat ritkán húzzuk, pedig a mintavételezés innen indul, és $\hat x_0$ itt a legérzékenyebb $\hat\eps$ hibájára.</p>

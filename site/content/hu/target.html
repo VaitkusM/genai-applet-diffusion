@@ -1,0 +1,18 @@
+<h2>Célérték</h2>
+<p>Az előre irányú folyamat megfordításához becsülni kell, hogy egy zajos $x_t$ melyik adatból keletkezett. Ezt a becslést egy $f_\theta(x_t, t)$ hálózat adja, amelyet regresszióval tanítunk. A becsült mennyiségre három választás terjedt el:</p>
+<table class="plain">
+  <tr><th>Predikció</th><th>Célérték</th><th>Példák</th></tr>
+  <tr><td>zaj, <code>"eps"</code></td><td>$\eps$</td><td>DDPM, Stable Diffusion 1.x</td></tr>
+  <tr><td>tiszta minta, <code>"x0"</code></td><td>$x_0$</td><td>egyes, közvetlenül a képpontokon működő modellek</td></tr>
+  <tr><td>sebesség, <code>"v"</code></td><td>$v = \dot\alpha_t\, x_0 + \dot\sigma_t\, \eps$</td><td>flow matching, Stable Diffusion 3, FLUX</td></tr>
+</table>
+<p>A sebesség az $x_t$ idő szerinti deriváltja a pálya mentén, rögzített $x_0$ és $\eps$ mellett. Lineáris ütemezésnél $v = \eps - x_0$, vagyis minden $t$-re ugyanaz. (Salimans és Ho 2022-es „$v$-predikciója”: $\alpha_t \eps - \sigma_t x_0$; koszinuszütemezésnél ez az itteni sebesség $\pi/2$-vel osztva.)</p>
+<gd-code snippet="target"></gd-code>
+<h3>Mit tanul meg a hálózat</h3>
+<p>Sokféle $(x_0, \eps)$ pár adja ugyanazt az $x_t$-t, a hálózat pedig csak $x_t$-t látja. A négyzetes hibát a feltételes várható érték minimalizálja, ezért az optimális hálózat kimenete a célérték átlaga a bemenetével összeegyeztethető összes párra:</p>
+$$f^*(x, t) = \E\big[\, y \mid x_t = x \,\big].$$
+<p>$x_0$-predikciónál ez az $\E[x_0 \mid x_t]$ a posteriori várható érték, vagyis a legkisebb négyzetek értelmében legjobb zajtalanító. Véges $\{x_0^{(i)}\}$ adathalmazra zárt alakban felírható: a Bayes-tétel szerint minden adatpont $\gamma_i \propto \exp\!\big(-\|x - \alpha_t x_0^{(i)}\|^2 / 2\sigma_t^2\big)$ súlyt kap, a súlyokat úgy normáljuk, hogy összegük 1 legyen, és $\E[x_0 \mid x_t = x] = \sum_i \gamma_i\, x_0^{(i)}$. A demó ezt a képletet értékeli ki. Nagy zajnál minden adatpont szóba jöhet, a predikció az adatok átlagához közeli; $t \to 0$ esetén a súlyok a legközelebbi pontra összpontosulnak.</p>
+<gd-demo name="posterior"></gd-demo>
+<p>$v$-predikciónál az optimum a <em>marginális sebesség</em>: $v^*(x, t) = \E[\dot\alpha_t x_0 + \dot\sigma_t \eps \mid x_t = x]$. A $\d x / \d t = v^*(x, t)$ közönséges differenciálegyenlet úgy mozgatja a mintákat, hogy ha $x_1 \sim p_1$, akkor $x_t \sim p_t$ minden $t$-re. Az egyes tanítópályák (lineáris ütemezésnél egyenes szakaszok) keresztezik egymást. A hálózat által megtanult sebességmező ezek lokális átlaga, és a trajektóriái nem keresztezik egymást. Erre az állításra épül a flow matching (Lipman és mtsai., 2023), és emiatt lehet egy közönséges differenciálegyenlet megoldásával mintát venni (lásd: <a href="#step">Mintavételezési lépés</a>).</p>
+<p class="note">Ha egy hálózat véges adathalmazon pontosan elérné az optimumot, a tanítópontokat adná vissza. Az általánosítás abból fakad, hogy a hálózat nem pontosan a fenti képletet valósítja meg; hogy miben tér el tőle, az az architektúrán, a kapacitáson és a tanításon múlik.</p>
+<p>Adott $x_t$ mellett a három predikció bármelyike meghatározza a másik kettőt; az átszámítást a <a href="#convert">Becslések</a> rész írja le.</p>

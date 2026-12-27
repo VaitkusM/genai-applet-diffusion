@@ -1,0 +1,6 @@
+<h2>Kezdőállapot</h2>
+<p>A mintavételezés tiszta zajból indul, $x_1 \sim \N(0, I)$: ez az előre irányú folyamat végpontja, és nem függ az adatoktól. Más zajból más minta lesz; determinisztikus mintavételezőnél a zaj a mintát teljesen meghatározza.</p>
+<h3>Újratanítás nélkül: indulás zajosított képből</h3>
+<p>Egy betanított modell a módosítása nélkül is kondicionálható képpel. Az SDEdit (Meng és mtsai., 2022) a megadott képet egy közbenső $t_0$ időpontig zajosítja, és onnan mintavételez. A zajosítást túlélő durva szerkezet megmarad, a többit a modell újra generálja. A kezdő időpont, amelyet általában erősségnek (strength) hívnak, a kettő közötti kompromisszumot állítja be: 0 közelében a kép változatlan marad, 1 közelében a képnek nincs hatása az eredményre. Más címkével vagy prompttal együtt ez az eljárás képszerkesztésre használható.</p>
+<gd-code snippet="sdedit"></gd-code>
+<gd-demo name="sdedit"></gd-demo>

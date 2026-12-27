@@ -70,6 +70,7 @@ def load_mnist(root="data", train=True):
     return digits[:, None], data.targets
 
 
+# [snippet:caption]
 def caption(digit, colour, background, thick, generator=None):
     """A caption for one image. Parts are omitted at random, so that the model
     also learns from partial descriptions such as "blue seven" or "a digit"."""
@@ -85,6 +86,7 @@ def caption(digit, colour, background, thick, generator=None):
     if keep(0.6):
         words += ["on", "a", COLOURS[background], "background"]
     return " ".join(words)
+# [/snippet]
 
 
 class ColouredMNIST:

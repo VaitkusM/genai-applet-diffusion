@@ -1,4 +1,9 @@
 {
+ "caption": {
+  "file": "diffusion/data.py",
+  "line": 74,
+  "code": "def caption(digit, colour, background, thick, generator=None):\n    \"\"\"A caption for one image. Parts are omitted at random, so that the model\n    also learns from partial descriptions such as \"blue seven\" or \"a digit\".\"\"\"\n    keep = lambda p: torch.rand((), generator=generator).item() < p\n    words = []\n    if keep(0.7):\n        words.append(\"a\")\n    if keep(0.5):\n        words.append(\"thick\" if thick else \"thin\")\n    if keep(0.7):\n        words.append(COLOURS[colour])\n    words.append(DIGITS[digit] if keep(0.85) else \"digit\")\n    if keep(0.6):\n        words += [\"on\", \"a\", COLOURS[background], \"background\"]\n    return \" \".join(words)"
+ },
  "attention": {
   "file": "diffusion/models/attention.py",
   "line": 8,
