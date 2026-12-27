@@ -7,7 +7,7 @@
 <h3>U-Net</h3>
 <p>A U-Net processes the image at several resolutions. An encoder reduces the resolution and widens the feature maps, a decoder reverses this, and skip connections carry the encoder's feature maps to the decoder at equal resolution. The building block is a residual block of two convolutions. The conditioning vector enters every block: a linear layer maps it to a scale and a shift per channel, applied after the second normalisation.</p>
 <gd-code snippet="resblock"></gd-code>
-<p>At low resolutions, where the number of positions is small, attention layers let every position read from every other position. In a text-conditioned model a second attention layer reads from the text tokens (see <a href="#text">Text conditioning</a>).</p>
+<p>At low resolutions, where the number of positions is small, attention layers let every position read from every other position. In a text-conditioned model a second attention layer reads from the text tokens (see <a href="#text">Conditioning on text</a>).</p>
 <gd-code snippet="attnblock"></gd-code>
 <gd-code snippet="unet"></gd-code>
 <h3>Diffusion transformer</h3>

@@ -7,7 +7,7 @@
 <h3>U-Net</h3>
 <p>Az U-Net több felbontáson dolgozza fel a képet. A kódoló csökkenti a felbontást és növeli a jellemzőtérképek csatornaszámát, a dekódoló ezt visszafordítja, az átkötések (skip connection) pedig a kódoló jellemzőtérképeit a dekódoló azonos felbontású szintjére vezetik. Az építőelem a két konvolúcióból álló reziduális blokk. A kondicionáló vektor minden blokkba belép: egy lineáris réteg csatornánként egy skálatényezőt és egy eltolást számol belőle, amelyeket a blokk a második normalizálás után alkalmaz.</p>
 <gd-code snippet="resblock"></gd-code>
-<p>Kis felbontáson, ahol kevés a pozíció, figyelemrétegek teszik lehetővé, hogy minden pozíció minden másikból olvashasson. Szöveggel kondicionált modellben egy második figyelemréteg a szövegtokenekből olvas (lásd: <a href="#text">Szöveges feltétel</a>).</p>
+<p>Kis felbontáson, ahol kevés a pozíció, figyelemrétegek teszik lehetővé, hogy minden pozíció minden másikból olvashasson. Szöveggel kondicionált modellben egy második figyelemréteg a szövegtokenekből olvas (lásd: <a href="#text">Kondicionálás szöveggel</a>).</p>
 <gd-code snippet="attnblock"></gd-code>
 <gd-code snippet="unet"></gd-code>
 <h3>Diffúziós transzformer</h3>

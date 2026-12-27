@@ -1,4 +1,4 @@
-<h2>Text conditioning</h2>
+<h2>Conditioning on text</h2>
 <p>A text prompt is a sequence of variable content and length, and different words concern different parts of the image. It is therefore passed to the image network as a sequence of vectors, one per token, and not as a single vector.</p>
 <h3>From text to vectors</h3>
 <p>A tokenizer maps the prompt to integer ids, and a text encoder, a transformer, maps the ids to vectors. Self-attention in the encoder lets each vector depend on the other words of the prompt.</p>

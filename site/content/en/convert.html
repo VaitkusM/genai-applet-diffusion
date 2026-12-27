@@ -1,12 +1,12 @@
 <h2>Estimates of the clean sample and the noise</h2>
 <p>Given $x_t$, any one of $\eps$, $x_0$ and $v$ determines the other two: $x_t = \alpha_t x_0 + \sigma_t \eps$ is one linear equation in $(x_0, \eps)$ and the prediction supplies a second. The samplers convert every prediction to the pair $(\hat x_0, \hat\eps)$.</p>
 <gd-code snippet="to_x0_eps"></gd-code>
-<p>They differ in practice in two ways.</p>
+<p>The three predictions differ in practice in two ways.</p>
 <ul>
   <li><strong>Weighting.</strong> For a fixed $x_t$, the errors are proportional: $\hat\eps - \eps = -(\alpha_t / \sigma_t)(\hat x_0 - x_0)$, and for the linear schedule $\hat v - v = -(\hat x_0 - x_0) / t$. An unweighted loss on one target is a weighted loss on another: $\|\hat\eps - \eps\|^2 = \mathrm{SNR}(t)\, \|\hat x_0 - x_0\|^2$. The $\eps$-loss counts errors in $\hat x_0$ at high noise little; the $x_0$-loss counts errors in $\hat\eps$ at low noise little.</li>
   <li><strong>Behaviour at the end points.</strong> At $t = 1$ the input is the noise itself, so an $\eps$-prediction carries no information about $x_0$, and recovering $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ divides by zero. At $t = 0$ the same happens to an $x_0$-prediction and $\hat\eps$. For the linear and cosine schedules the velocity is well behaved at both ends. For the linear-β schedule $\dot\sigma_t$ diverges at $t = 0$, one reason why DDPM predicts $\eps$.</li>
 </ul>
 <p>Early steps have a blurry $\hat x_0$, the mean over many plausible images, and decide coarse structure. Late steps add detail.</p>
-<p>The same samplers on images. The upper row is the state $x_t$, the lower row the estimate $\hat x_0$ computed from it.</p>
+<p>The samplers described under <a href="#step">Sampling step</a>, on images. The upper row is the state $x_t$, the lower row the estimate $\hat x_0$ computed from it.</p>
 <gd-demo name="sampling-image"></gd-demo>
 <p class="note">A model that predicts $\eps$ cannot take its first step at $t = 1$, where $\hat x_0$ is undefined. The code starts such models at $t = 0.99$; DDPM implementations do the equivalent by ending the forward process slightly before pure noise.</p>

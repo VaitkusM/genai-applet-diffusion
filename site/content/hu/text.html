@@ -1,4 +1,4 @@
-<h2>Szöveges feltétel</h2>
+<h2>Kondicionálás szöveggel</h2>
 <p>A szöveges prompt változó tartalmú és hosszúságú sorozat, és a különböző szavak a kép különböző részeire vonatkoznak. A képhálózat ezért nem egyetlen vektorként kapja meg, hanem vektorok sorozataként, tokenenként eggyel.</p>
 <h3>Szövegből vektorok</h3>
 <p>A tokenizáló a promptot egész értékű azonosítókra képezi le, a szövegkódoló pedig, amely maga is transzformer, az azonosítókat vektorokra. A kódoló önfigyelme (self-attention) révén minden vektor függhet a prompt többi szavától.</p>
@@ -15,4 +15,4 @@
 <p>Az osztályozó nélküli irányítás változtatás nélkül alkalmazható. Tanításkor a képleírás helyére 0,1 valószínűséggel az üres prompt kerül; mintavételezéskor az üres prompt adja a feltétel nélküli predikciót. A <em>negatív prompt</em> ebben a szerepben váltja fel az üres promptot: az irányítás ekkor eltávolít attól, amit a negatív prompt leír.</p>
 <gd-demo name="text-to-image"></gd-demo>
 <p>A képek alatti térképek azt mutatják, hogy az egyes tokeneket a kép mely pozíciói olvassák. A mintázat a színeket jelölő szavaknál a legtisztább: a számjegy színét a számjegy vonalán fekvő pozíciók olvassák, a háttér színét a többi pozíció.</p>
-<p class="note">A tanítóadatokból öt számjegy–szín kombináció kimaradt: a lila nulla, a zöld hármas, a sárga ötös, a piros hetes és a kék nyolcas. A modell ezeket is előállítja, ugyanolyan megbízhatóan, mint a tanítás során látott kombinációkat: a számjegyet és a színt külön reprezentálja, és újra összerakja őket. Erre egy olyan címkés modell, amelyben minden kombináció külön osztály, nem volna képes.</p>
+<p class="note">A tanítóadatokból öt számjegy–szín kombináció kimaradt: a lila nulla, a zöld hármas, a sárga ötös, a piros hetes és a kék nyolcas. A modell ezeket is előállítja, ugyanolyan megbízhatóan, mint a tanítás során látott kombinációkat: a számjegyet és a színt külön reprezentálja, és újra összerakja őket. Erre egy olyan, címkével kondicionált modell, amelyben minden kombináció külön osztály, nem volna képes.</p>

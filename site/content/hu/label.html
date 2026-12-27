@@ -2,5 +2,5 @@
 <p>Ha adott osztályba tartozó, adott leírásnak megfelelő vagy adott képpel összhangban álló mintát szeretnénk generálni, a hálózat a $c$ feltételt további bemenetként kapja meg: $f_\theta(x_t, t, c)$. A tanítás csak annyiban változik, hogy az adatok $(x_0, c)$ párokból állnak; a hálózat ekkor az $\E[\,y \mid x_t, c\,]$ feltételes várható értéket közelíti, ugyanazok a mintavételezők pedig a $p(x_0 \mid c)$ eloszlásból adnak mintákat.</p>
 <p>Osztálycímke esetén a legegyszerűbb megoldás osztályonként egy tanult vektor, amely az idő beágyazásához adódik hozzá (lásd: <a href="#network">Hálózat</a>).</p>
 <gd-code snippet="label_embedding"></gd-code>
-<p>A demó a címkével kondicionált U-Netből vesz mintát irányítás nélkül. A címke a számjegyet rögzíti; a színek és a vonalvastagság véletlenek. Néhány mintán a kért számjegy nem ismerhető fel egyértelműen; ezen segít az irányítás.</p>
+<p>A demó a címkével kondicionált U-Netből vesz mintát irányítás nélkül. A címke a számjegyet rögzíti; a színek és a vonalvastagság véletlenszerűek. Néhány mintán a kért számjegy nem ismerhető fel egyértelműen; ezen segít az irányítás.</p>
 <gd-demo name="guidance-image" scales="1" label="3" heading="demo.label-image.title"></gd-demo>

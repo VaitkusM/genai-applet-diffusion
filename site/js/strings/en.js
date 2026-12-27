@@ -87,7 +87,7 @@ export default {
   'demo.dropout.title': 'Condition dropout on a batch of labels',
   'demo.dropout.before': 'labels of the batch',
   'demo.dropout.after': 'after dropout (∅ = no label)',
-  'demo.dropout.p': 'Probability p',
+  'demo.dropout.p': 'Dropout probability p',
   'demo.dropout.again': 'Draw again',
   'demo.dropout.count': '{k} of {n} dropped',
   'demo.label-image.title': 'Samples for a class label',

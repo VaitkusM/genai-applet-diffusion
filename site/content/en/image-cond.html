@@ -1,9 +1,9 @@
-<h2>Image conditioning</h2>
+<h2>Conditioning on an image</h2>
 <p>An image can serve as a condition in several ways, depending on how it relates to the output.</p>
 <h3>Spatially aligned conditions: concatenation</h3>
 <p>If the condition is an image of the same size whose pixels correspond to those of the output (a sketch, an edge or depth map, a low-resolution version, an image with a masked region) it can be concatenated to $x_t$ as additional input channels. Nothing else in the network changes.</p>
 <gd-code snippet="image_conditioned"></gd-code>
-<p>The model in the demo was trained with the stroke mask of each digit as a fourth input channel. Colours are not determined by the condition, so different noise gives different colours. Guidance applies as before, with an all-zero image as the null condition.</p>
+<p>The model in the demo was trained with the stroke mask of each digit as a fourth input channel. Colours are not determined by the condition, so different noise gives different colours. Guidance (see <a href="#guidance">Guidance</a>) applies here too, with an all-zero image as the null condition.</p>
 <gd-demo name="sketch"></gd-demo>
 <p class="note">The same mechanism is used by inpainting models (input: the masked image and the mask), by super-resolution models (the upsampled low-resolution image) and by instruction-based editing models (the image to be edited). ControlNet adds such a condition to an already trained model: a trainable copy of its encoder processes the condition and adds its feature maps to those of the frozen model (Zhang et al., 2023).</p>
 <h3>Images as prompts</h3>
