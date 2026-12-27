@@ -1,5 +1,5 @@
 <h2>Architectures</h2>
-<p>The network maps a noisy input, a time and a condition to an output of the same shape as the input. It must combine information across the whole image, since at high noise only global structure is recoverable, and keep fine spatial detail, since at low noise the output differs from the input by little. Two families are in use: convolutional U-Nets and transformers.</p>
+<p>The network maps a noisy input, a time and a condition to an output of the same shape as the input. It must combine information across the whole image, since at high noise only global structure is recoverable, and keep fine spatial detail, since at low noise the clean image differs from the input by little and the prediction must be accurate per pixel. Two families are in use: convolutional U-Nets and transformers.</p>
 
 <h3>Time embedding</h3>
 <p>Both receive $t$ as a vector. The scalar is expanded into sines and cosines at geometrically spaced frequencies, as in the positional encoding of transformers, and passed through a small MLP. A class label, if present, is embedded and added to this vector.</p>

@@ -4,16 +4,16 @@
 <h3>The deterministic step</h3>
 <p>To move from time $t$ to an earlier time $s$, recombine the two estimates with the coefficients of time $s$:</p>
 $$x_s = \alpha_s\, \hat x_0 + \sigma_s\, \hat\eps .$$
-<p>This is the DDIM step (Song et al., 2021): keep the estimated noise, lower its level. For the linear schedule it reduces to $x_s = x_t + (s - t)\, \hat v$, an Euler step of the ODE $\d x / \d t = v(x, t)$ from the previous section. For other schedules it is an Euler step of the same ODE after a change of variables ($x / \alpha$ as a function of $\sigma / \alpha$).</p>
+<p>This is the DDIM step (J. Song et al., 2021): keep the estimated noise, lower its level. For the linear schedule it reduces to $x_s = x_t + (s - t)\, \hat v$, an Euler step of the ODE $\d x / \d t = v(x, t)$ from the previous section. For other schedules it is an Euler step of the same ODE after a change of variables ($x / \alpha$ as a function of $\sigma / \alpha$).</p>
 <gd-code snippet="step"></gd-code>
 <gd-code snippet="sample"></gd-code>
 <p>Early steps have a blurry $\hat x_0$, the mean over many plausible images, and decide coarse structure. Late steps add detail.</p>
 
 <h3>The stochastic step</h3>
-<p>With $\eta > 0$ part of the estimated noise is replaced by fresh noise. At $\eta = 1$ the step samples from $q(x_s \mid x_t, x_0 = \hat x_0)$, the posterior of the forward process: this is the ancestral sampler of DDPM. With an exact model, every $\eta$ gives the same distributions $p_t$; only the coupling between the initial noise and the result differs. With a learned model the two behave differently. The deterministic sampler gives usable results in few steps and maps each noise to one image. The stochastic sampler needs more steps, but the injected noise corrects errors made in earlier steps.</p>
+<p>With $\eta > 0$ part of the estimated noise is replaced by fresh noise. At $\eta = 1$ the step draws $x_s$ from the distribution of the forward process at time $s$ given both its later state $x_t$ and the clean sample $x_0 = \hat x_0$; this is the sampling step of DDPM, also called ancestral sampling. With an exact model and in the limit of small steps, every $\eta$ gives the same distributions $p_t$; what differs is which noise is mapped to which sample. With a learned model the two behave differently. The deterministic sampler gives usable results in few steps and maps each noise to one image. The stochastic sampler needs more steps, but the injected noise corrects errors made in earlier steps.</p>
 
 <h3>Number of steps</h3>
-<p>Each step treats the estimates as constant over $[s, t]$, which is exact only if the trajectory is straight. The error shrinks with the step size, at the cost of more network evaluations. Heun's method evaluates the velocity at both ends of the step and averages; it is second-order accurate at two evaluations per step.</p>
+<p>Each step treats the estimates $\hat x_0, \hat\eps$ as constant over $[s, t]$, which is exact only if they do not change along the trajectory (for the linear schedule: if the trajectory is a straight line). The error shrinks with the step size, at the cost of more network evaluations. Heun's method evaluates the velocity at both ends of the step and averages; it is second-order accurate at two evaluations per step.</p>
 <gd-code snippet="sample_heun"></gd-code>
 <p>In the demo, note that the trajectories of the linear schedule are not straight lines, although every training path is: a trajectory follows the average of many crossing paths. They are straighter than those of the cosine schedule, which is why the linear schedule tolerates fewer steps.</p>
 <gd-demo name="sampling-2d"></gd-demo>

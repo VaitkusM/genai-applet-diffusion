@@ -59,3 +59,33 @@ def test_cosine_velocity_is_scaled_salimans_ho_v():
     x0, eps, t = torch.randn(8, 2), torch.randn(8, 2), torch.rand(8)
     v = s.alpha(t)[:, None] * eps - s.sigma(t)[:, None] * x0
     assert torch.allclose(target(s, "v", x0, eps, t), 0.5 * torch.pi * v, atol=1e-6)
+
+
+@pytest.mark.parametrize("name", ["linear", "cosine"])
+def test_velocity_conversion_is_regular_at_both_ends(name):
+    """Unlike eps- and x0-prediction, a velocity determines x0 and eps at t = 0 and at t = 1."""
+    s = get_schedule(name)
+    x0, eps = torch.randn(4, 2, dtype=torch.float64), torch.randn(4, 2, dtype=torch.float64)
+    for end in (0.0, 1.0):
+        t = torch.full((4,), end, dtype=torch.float64)
+        x_t = add_noise(s, x0, eps, t)
+        x0_hat, eps_hat = to_x0_eps(s, "v", target(s, "v", x0, eps, t), x_t, t)
+        assert torch.allclose(x0_hat, x0, atol=1e-9) and torch.allclose(eps_hat, eps, atol=1e-9)
+
+
+def test_linear_beta_sigma_is_accurate_near_zero():
+    s = get_schedule("linear_beta")
+    t = torch.tensor([1e-5, 1e-4, 1e-3])
+    exact = torch.sqrt(-torch.expm1(-(0.1 * t.double() + 0.5 * 19.9 * t.double() ** 2)))
+    assert torch.allclose(s.sigma(t).double(), exact, rtol=1e-5)
+
+
+def test_error_relations_between_prediction_types():
+    """For a fixed x_t: eps error = -(alpha / sigma) x0 error; linear schedule: v error = -(x0 error) / t."""
+    s = get_schedule("linear")
+    x0, eps, t = torch.randn(8, 2, dtype=torch.float64), torch.randn(8, 2, dtype=torch.float64), torch.full((8,), 0.3, dtype=torch.float64)
+    x_t = add_noise(s, x0, eps, t)
+    x0_hat = x0 + 0.1 * torch.randn(8, 2, dtype=torch.float64)
+    _, eps_hat = to_x0_eps(s, "x0", x0_hat, x_t, t)
+    assert torch.allclose(eps_hat - eps, -(0.7 / 0.3) * (x0_hat - x0))
+    assert torch.allclose(to_velocity(s, "x0", x0_hat, x_t, t) - (eps - x0), -(x0_hat - x0) / 0.3)

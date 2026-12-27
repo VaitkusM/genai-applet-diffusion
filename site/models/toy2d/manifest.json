@@ -5,7 +5,7 @@
     "schedule": "linear",
     "pred_type": "v",
     "num_classes": 2,
-    "hidden": 128,
+    "hidden": 64,
     "layers": 3
   },
   "moons_cosine_eps": {
@@ -14,7 +14,7 @@
     "schedule": "cosine",
     "pred_type": "eps",
     "num_classes": 2,
-    "hidden": 128,
+    "hidden": 64,
     "layers": 3
   },
   "ring_linear_v": {
@@ -23,7 +23,7 @@
     "schedule": "linear",
     "pred_type": "v",
     "num_classes": 8,
-    "hidden": 128,
+    "hidden": 64,
     "layers": 3
   },
   "ring_cosine_eps": {
@@ -32,7 +32,7 @@
     "schedule": "cosine",
     "pred_type": "eps",
     "num_classes": 8,
-    "hidden": 128,
+    "hidden": 64,
     "layers": 3
   },
   "spirals_linear_v": {
@@ -41,7 +41,7 @@
     "schedule": "linear",
     "pred_type": "v",
     "num_classes": 2,
-    "hidden": 128,
+    "hidden": 64,
     "layers": 3
   },
   "spirals_cosine_eps": {
@@ -50,7 +50,7 @@
     "schedule": "cosine",
     "pred_type": "eps",
     "num_classes": 2,
-    "hidden": 128,
+    "hidden": 64,
     "layers": 3
   }
 }

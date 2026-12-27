@@ -30,7 +30,7 @@ function drawMap(canvas, values, side) {
 
 export default {
   options: {
-    prompt: { default: 'a thick red seven on a blue background' },
+    prompt: { default: 'a thick yellow seven on a blue background' },
     negative: { default: '' },
     model: { default: 'unet_text', values: ['unet_text', 'dit_text'] },
     guidance: { default: 3 },

@@ -39,7 +39,8 @@ class DiTBlock(nn.Module):
     The layer norms have no learned scale and shift of their own. A linear
     layer maps the conditioning vector to a scale and shift for each norm
     and to a gate on each residual branch. Its weights start at zero, so the
-    gates are zero and every block is the identity at initialisation.
+    gates are zero and every block is the identity at initialisation
+    (the optional cross-attention branch is not gated).
     """
 
     def __init__(self, dim, heads, emb_dim, context_dim=None):

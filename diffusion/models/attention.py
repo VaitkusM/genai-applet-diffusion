@@ -28,7 +28,7 @@ class Attention(nn.Module):
         split = lambda z: z.view(B, -1, self.heads, D // self.heads).transpose(1, 2)
         q, k, v = split(self.to_q(x)), split(self.to_k(context)), split(self.to_v(context))
         weights = torch.softmax(q @ k.transpose(-1, -2) / (D // self.heads) ** 0.5, dim=-1)
-        self.weights = weights  # (B, heads, N, M)
+        self.weights = weights.detach()  # (B, heads, N, M)
         out = (weights @ v).transpose(1, 2).reshape(B, N, D)
         return self.to_out(out)
 # [/snippet]

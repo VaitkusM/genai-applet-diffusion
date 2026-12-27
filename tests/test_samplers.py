@@ -36,15 +36,16 @@ def exact_solution(schedule, x, t_start):
     return MU + S * (x - alpha * MU) / torch.sqrt(alpha**2 * S**2 + sigma**2)
 
 
-@pytest.mark.parametrize("name", ["linear", "cosine"])
+@pytest.mark.parametrize("name", ["linear", "cosine", "linear_beta"])
 @pytest.mark.parametrize("pred_type", ["eps", "x0", "v"])
 @pytest.mark.parametrize("sampler", [sample, sample_heun])
 def test_ode_samplers_converge_to_exact_solution(name, pred_type, sampler):
     torch.manual_seed(0)
     schedule = get_schedule(name)
     x = torch.randn(256, 2, dtype=torch.float64)
-    out = sampler(gaussian_model(schedule, pred_type), schedule, pred_type, x, steps=400)
-    assert (out - exact_solution(schedule, x, T_START[pred_type])).abs().max() < 2e-2
+    steps, tolerance = (4000, 3e-2) if name == "linear_beta" else (400, 2e-2)  # the DDPM schedule converges slowly
+    out = sampler(gaussian_model(schedule, pred_type), schedule, pred_type, x, steps=steps)
+    assert (out - exact_solution(schedule, x, T_START[pred_type])).abs().max() < tolerance
 
 
 def test_heun_is_second_order():
@@ -79,23 +80,39 @@ def test_stochastic_sampler_has_correct_marginal(name, eta):
     assert abs(out.mean().item() - MU) < 0.02 and abs(out.std().item() - S) < 0.02
 
 
-def test_eta_one_is_ddpm_posterior():
-    """For a variance-preserving schedule, eta = 1 reproduces the DDPM posterior q(x_s | x_t, x_0)."""
-    torch.manual_seed(0)
-    schedule = get_schedule("cosine")
-    n = 200000
-    t, s = torch.full((n,), 0.6, dtype=torch.float64), torch.full((n,), 0.5, dtype=torch.float64)
-    x0, x_t = torch.full((n, 1), 0.3, dtype=torch.float64), torch.full((n, 1), -0.4, dtype=torch.float64)
+@pytest.mark.parametrize("name", ["linear", "cosine", "linear_beta"])
+def test_eta_one_is_the_forward_posterior(name, monkeypatch):
+    """eta = 1 samples q(x_s | x_t, x_0) of the Markov forward process
+    x_t = k x_s + sqrt(sigma_t^2 - k^2 sigma_s^2) n, with k = alpha_t / alpha_s.
+    Checked exactly, by reading off the mean (noise = 0) and the noise scale (noise = 1)."""
+    schedule = get_schedule(name)
+    t, s = torch.tensor([0.6], dtype=torch.float64), torch.tensor([0.45], dtype=torch.float64)
+    x0, x_t = torch.tensor([[0.3]], dtype=torch.float64), torch.tensor([[-0.4]], dtype=torch.float64)
     a_t, s_t = coefficients(schedule, t, x0)
     a_s, s_s = coefficients(schedule, s, x0)
     eps = (x_t - a_t * x0) / s_t
-    out = step(schedule, x0, eps, t, s, eta=1.0)
-    a_ts = a_t / a_s  # DDPM notation: alpha_t = a_ts^2, beta_t = 1 - a_ts^2, alpha_bar = a^2
-    beta = 1 - a_ts**2
-    mean = (a_s * beta * x0 + a_ts * (1 - a_s**2) * x_t) / (1 - a_t**2)
-    var = (1 - a_s**2) / (1 - a_t**2) * beta
-    assert abs(out.mean().item() - mean[0].item()) < 2e-3
-    assert abs(out.var().item() - var[0].item()) < 2e-3
+    k = a_t / a_s
+    var_step = s_t**2 - k**2 * s_s**2  # variance added between s and t
+    # Gaussian posterior: prior N(a_s x0, s_s^2), likelihood x_t ~ N(k x_s, var_step).
+    var = 1 / (1 / s_s**2 + k**2 / var_step)
+    mean = var * (a_s * x0 / s_s**2 + k * x_t / var_step)
+    monkeypatch.setattr(torch, "randn_like", torch.zeros_like)
+    assert torch.allclose(step(schedule, x0, eps, t, s, eta=1.0), mean)
+    monkeypatch.setattr(torch, "randn_like", torch.ones_like)
+    assert torch.allclose(step(schedule, x0, eps, t, s, eta=1.0) - mean, var.sqrt())
+
+
+@pytest.mark.parametrize("name", ["linear", "cosine"])
+def test_ddim_step_is_euler_in_changed_variables(name):
+    """x_s = alpha_s x0 + sigma_s eps is an Euler step of d(x/alpha) / d(sigma/alpha) = eps."""
+    schedule = get_schedule(name)
+    x0, eps = torch.randn(8, 2, dtype=torch.float64), torch.randn(8, 2, dtype=torch.float64)
+    t, s = torch.full((8,), 0.7, dtype=torch.float64), torch.full((8,), 0.5, dtype=torch.float64)
+    a_t, s_t = coefficients(schedule, t, x0)
+    a_s, s_s = coefficients(schedule, s, x0)
+    x_t = add_noise(schedule, x0, eps, t)
+    euler = x_t / a_t + (s_s / a_s - s_t / a_t) * eps
+    assert torch.allclose(step(schedule, x0, eps, t, s) / a_s, euler)
 
 
 def test_guidance_extrapolates():
@@ -115,6 +132,24 @@ def test_sdedit_strength_limits():
     assert (near - image).abs().mean() < 0.05
     assert (far - image).abs().mean() > 0.3  # unrelated to the input, but still a sample of the data
     assert abs(far.mean().item() - MU) < 0.1
+
+
+@pytest.mark.parametrize("name", ["linear", "cosine"])
+def test_sdedit_full_strength_is_finite_for_eps_prediction(name):
+    """At strength 1 an eps-prediction model must start at T_START, not at t = 1 where alpha = 0."""
+    torch.manual_seed(0)
+    schedule = get_schedule(name)
+    image = MU + S * torch.randn(512, 2)
+    out = sdedit(gaussian_model(schedule, "eps"), schedule, "eps", image, strength=1.0, steps=50)
+    assert torch.isfinite(out).all() and abs(out.mean().item() - MU) < 0.1 and abs(out.std().item() - S) < 0.1
+
+
+def test_heun_ends_on_the_x0_estimate():
+    """The last step is the DDIM step, which returns the x_0 estimate exactly, as `sample` does."""
+    schedule = get_schedule("cosine")
+    model = gaussian_model(schedule, "x0")
+    x = torch.randn(16, 2, dtype=torch.float64)
+    assert torch.allclose(sample_heun(model, schedule, "x0", x, steps=1), model(x, torch.ones(16, dtype=torch.float64)))
 
 
 def test_inpaint_keeps_known_region():

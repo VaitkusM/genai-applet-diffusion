@@ -33,8 +33,10 @@ export default {
       const { steps } = state, tStart = T_START[model.info.pred_type];
       blank([...noisy, ...clean, ...results.canvases]);
       const x = noiseImages(BATCH, state.seed);
-      // Show FRAMES + 1 evenly spaced states of the first image: the noise, then after steps shown[1..].
-      const shown = Array.from({ length: FRAMES + 1 }, (_, k) => Math.round(k * steps / FRAMES));
+      // Show up to FRAMES + 1 evenly spaced states of the first image: the noise, then after shown[1], shown[2], ... steps.
+      const shown = [...new Set(Array.from({ length: FRAMES + 1 }, (_, k) => Math.round(k * steps / FRAMES)))];
+      const last = shown.length - 1;
+      [noisy, clean, times].forEach((cells) => cells.forEach((cell, k) => { cell.style.visibility = k <= last ? 'visible' : 'hidden'; }));
       drawImage(noisy[0], x);
       times[0].textContent = `t = ${tStart.toFixed(2)}`;
       const cond = state.label < 0 ? null : new Array(BATCH).fill(state.label);
@@ -42,18 +44,15 @@ export default {
         x, steps, eta: state.eta, cond, mode: state.sampler === 'heun' ? 'heun' : 'sample', seed: state.seed, signal,
         onStep: ({ i, s, x, x0 }) => {
           report(tr('ui.step', { i: i + 1, n: steps }));
-          shown.forEach((step, k) => {
-            if (k > 0 && step === i + 1 && shown.indexOf(step) === k) {
-              drawImage(noisy[k], x);
-              times[k].textContent = `t = ${s.toFixed(2)}`;
-            }
-            // The x_0 estimate drawn under state k is the one made from that state, i.e. at step shown[k] + 1.
-            if (step === i && shown.indexOf(step) === k) drawImage(clean[k], x0);
-          });
+          const after = shown.indexOf(i + 1); // this step produced a state that is shown
+          if (after > 0) { drawImage(noisy[after], x); times[after].textContent = `t = ${s.toFixed(2)}`; }
+          // The estimate under a state is the one computed from that state, i.e. in the step that starts there.
+          const from = shown.indexOf(i);
+          if (from >= 0) drawImage(clean[from], x0);
         },
       });
       if (!final) return '';
-      drawImage(clean[FRAMES], final);
+      drawImage(clean[last], final);
       drawBatch(results.canvases, final);
       return tr('ui.evaluations', { n: evaluations(steps, 1, false, state.sampler) });
     });

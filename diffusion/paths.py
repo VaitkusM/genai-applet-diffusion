@@ -66,11 +66,14 @@ class LinearBeta:
     def beta(self, t):
         return self.b0 + t * (self.b1 - self.b0)
 
-    def alpha(self, t):
-        return torch.exp(-0.5 * (self.b0 * t + 0.5 * (self.b1 - self.b0) * t**2))
+    def integral(self, t):  # of beta from 0 to t
+        return self.b0 * t + 0.5 * (self.b1 - self.b0) * t**2
 
-    def sigma(self, t):
-        return torch.sqrt(1 - self.alpha(t) ** 2)
+    def alpha(self, t):
+        return torch.exp(-0.5 * self.integral(t))
+
+    def sigma(self, t):  # sqrt(1 - alpha^2), written so that it stays accurate for small t
+        return torch.sqrt(-torch.expm1(-self.integral(t)))
 
     def d_alpha(self, t):
         return -0.5 * self.beta(t) * self.alpha(t)
@@ -87,6 +90,7 @@ def get_schedule(name):
     return SCHEDULES[name]()
 
 
+# [snippet:add_noise]
 def coefficients(schedule, t, x):
     """alpha_t and sigma_t, shaped to broadcast against a batch x of shape (B, ...)."""
     shape = (-1,) + (1,) * (x.ndim - 1)
@@ -99,7 +103,6 @@ def d_coefficients(schedule, t, x):
     return schedule.d_alpha(t).view(shape), schedule.d_sigma(t).view(shape)
 
 
-# [snippet:add_noise]
 def add_noise(schedule, x0, eps, t):
     """Sample x_t given x_0: x_t = alpha_t x_0 + sigma_t eps."""
     alpha, sigma = coefficients(schedule, t, x0)
@@ -114,7 +117,7 @@ def target(schedule, pred_type, x0, eps, t):
         return eps
     if pred_type == "x0":  # the clean sample
         return x0
-    if pred_type == "v":  # the velocity d x_t / dt
+    if pred_type == "v":  # the velocity d x_t / dt (unbounded at t = 0 for LinearBeta)
         d_alpha, d_sigma = d_coefficients(schedule, t, x0)
         return d_alpha * x0 + d_sigma * eps
     raise ValueError(pred_type)

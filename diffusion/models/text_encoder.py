@@ -5,6 +5,8 @@ and keep them frozen. The captions here come from a 24-word grammar, so a
 two-layer encoder trained jointly with the image model is enough.
 """
 
+import re
+
 import torch
 from torch import nn
 
@@ -21,13 +23,14 @@ MAX_TOKENS = 8  # "a thick purple seven on a yellow background"
 def tokenize(captions):
     """List of strings -> (B, MAX_TOKENS) token ids, padded with PAD.
 
-    Numerals are read as digit words; words outside the vocabulary are skipped.
+    Numerals are read as digit words; punctuation and words outside the
+    vocabulary are skipped.
     """
     index = {word: i for i, word in enumerate(VOCAB)}
     index.update({str(i): index[word] for i, word in enumerate(DIGITS)})
     rows = []
     for caption in captions:
-        ids = [index[w] for w in caption.lower().split() if w in index][:MAX_TOKENS]
+        ids = [index[w] for w in re.findall(r"[a-z0-9]+", caption.lower()) if w in index][:MAX_TOKENS]
         rows.append(ids + [PAD] * (MAX_TOKENS - len(ids)))
     return torch.tensor(rows)
 # [/snippet]

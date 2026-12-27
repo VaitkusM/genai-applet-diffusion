@@ -1,14 +1,14 @@
 <h2>From here to production models</h2>
-<p>The models on this page have the same structure as current text-to-image systems. The differences are of scale and engineering:</p>
+<p>The models on this page have the same structure as current text-to-image systems. They differ in scale and engineering:</p>
 <ul>
-  <li><strong>Latent space.</strong> Large models do not operate on pixels. A separately trained autoencoder compresses the image, typically by a factor of 8 per side, and the diffusion model is trained on its latents (Rombach et al., 2022). Everything on this page applies unchanged with $x_0$ a latent.</li>
-  <li><strong>Scale.</strong> Billions of parameters and of captioned images instead of millions and tens of thousands; pretrained text encoders with their own billions of parameters.</li>
+  <li><strong>Latent space.</strong> Most large models do not operate on pixels. A separately trained autoencoder compresses the image, typically by a factor of 8 per side, and the diffusion model is trained on its latents (Rombach et al., 2022). Everything on this page applies unchanged with $x_0$ a latent.</li>
+  <li><strong>Scale.</strong> Hundreds of millions to billions of parameters, trained on hundreds of millions to billions of captioned images, instead of two million parameters and 60,000 images; pretrained text encoders that are as large again.</li>
   <li><strong>Noise levels.</strong> Higher resolutions need more noise to destroy the same amount of information, so time sampling and sampling steps are shifted towards $t = 1$ (Esser et al., 2024). The EDM framework (Karras et al., 2022) analyses these design choices systematically.</li>
   <li><strong>Fewer steps.</strong> Higher-order solvers reduce the number of steps to 10–20; distillation trains a student that needs one to four (consistency models and adversarial distillation).</li>
-  <li><strong>Other modalities.</strong> Video, audio and 3D models use the same training objective and samplers on different data representations.</li>
+  <li><strong>Other modalities.</strong> Many video, audio and 3D models use the same training objective and samplers on different data representations.</li>
 </ul>
 
-<h3>References</h3>
+<h3>References and further reading</h3>
 <ol class="references">
   <li>J. Sohl-Dickstein, E. Weiss, N. Maheswaranathan, S. Ganguli. Deep unsupervised learning using nonequilibrium thermodynamics. ICML 2015.</li>
   <li>J. Ho, A. Jain, P. Abbeel. Denoising diffusion probabilistic models. NeurIPS 2020.</li>

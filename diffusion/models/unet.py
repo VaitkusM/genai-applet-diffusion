@@ -28,7 +28,7 @@ class ResBlock(nn.Module):
         self.norm2 = nn.GroupNorm(8, c_out)
         self.conv2 = nn.Conv2d(c_out, c_out, 3, padding=1)
         self.skip = nn.Conv2d(c_in, c_out, 1) if c_in != c_out else nn.Identity()
-        nn.init.zeros_(self.conv2.weight)  # the block starts as the identity
+        nn.init.zeros_(self.conv2.weight)  # the residual branch starts at zero
         nn.init.zeros_(self.conv2.bias)
 
     def forward(self, x, emb):
@@ -104,24 +104,22 @@ class UNet(nn.Module):
                 label = torch.full((x.shape[0],), self.label_emb.null, device=x.device)
             emb = emb + self.label_emb(label)
 
-        def run(blocks, x):
-            for block in blocks:
-                if isinstance(block, ResBlock):
-                    x = block(x, emb)
-                elif block is not None:
-                    x = block(x, context)
-            return x
+        def level(blocks, x):  # a residual block, then attention where the level has it
+            res, attn = blocks
+            x = res(x, emb)
+            return attn(x, context) if attn is not None else x
 
         x = self.conv_in(x)
         skips = []
-        for i, level in enumerate(self.down):
+        for i, blocks in enumerate(self.down):
             if i > 0:
                 x = F.avg_pool2d(x, 2)  # halve the resolution
-            x = run(level, x)
+            x = level(blocks, x)
             skips.append(x)
-        x = run(self.mid, x)
-        for i, level in enumerate(self.up):
-            x = run(level, torch.cat([x, skips.pop()], dim=1))
+        res1, attn, res2 = self.mid
+        x = res2(attn(res1(x, emb), context), emb)
+        for i, blocks in enumerate(self.up):
+            x = level(blocks, torch.cat([x, skips.pop()], dim=1))
             if i < len(self.up) - 1:
                 x = F.interpolate(x, scale_factor=2.0, mode="nearest")  # double it
         return self.conv_out(F.silu(self.norm_out(x)))

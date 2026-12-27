@@ -6,7 +6,8 @@
 
 const H = 0.5 * Math.PI;
 const B0 = 0.1, B1 = 20.0; // DDPM noise rates beta(0), beta(1)
-const betaAlpha = (t) => Math.exp(-0.5 * (B0 * t + 0.5 * (B1 - B0) * t * t));
+const betaIntegral = (t) => B0 * t + 0.5 * (B1 - B0) * t * t; // of beta from 0 to t
+const betaAlpha = (t) => Math.exp(-0.5 * betaIntegral(t));
 
 export const SCHEDULES = {
   // Rectified flow / flow matching: a straight line from data to noise.
@@ -26,7 +27,7 @@ export const SCHEDULES = {
   // The DDPM schedule in continuous time.
   linear_beta: {
     alpha: betaAlpha,
-    sigma: (t) => Math.sqrt(1 - betaAlpha(t) ** 2),
+    sigma: (t) => Math.sqrt(-Math.expm1(-betaIntegral(t))), // sqrt(1 - alpha^2), accurate for small t
     dAlpha: (t) => -0.5 * (B0 + t * (B1 - B0)) * betaAlpha(t),
     dSigma(t) { // diverges as t -> 0
       return -betaAlpha(t) * this.dAlpha(t) / this.sigma(t);

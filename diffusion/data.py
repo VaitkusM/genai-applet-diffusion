@@ -72,7 +72,7 @@ def load_mnist(root="data", train=True):
 
 def caption(digit, colour, background, thick, generator=None):
     """A caption for one image. Parts are omitted at random, so that the model
-    also learns from partial descriptions such as "red seven" or "a digit"."""
+    also learns from partial descriptions such as "blue seven" or "a digit"."""
     keep = lambda p: torch.rand((), generator=generator).item() < p
     words = []
     if keep(0.7):
@@ -107,7 +107,7 @@ class ColouredMNIST:
         index = rand(len(self.digits))
         label = self.labels[index]
         colour = rand(len(COLOURS))
-        for digit, c in self.held_out:  # move held-out pairs to the next colour
+        for digit, c in self.held_out:  # move held-out pairs to the next colour (which becomes twice as frequent)
             colour = torch.where((label == digit) & (colour == c), (colour + 1) % len(COLOURS), colour)
         background = (colour + 1 + rand(len(COLOURS) - 1)) % len(COLOURS)  # any other colour
         thick = rand(2).bool()

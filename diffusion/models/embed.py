@@ -8,7 +8,7 @@ from torch import nn
 
 # [snippet:timestep_embedding]
 def timestep_embedding(t, dim, max_period=10000.0):
-    """Sinusoidal features of t in [0, 1]: (B,) -> (B, dim).
+    """Sinusoidal features of t in [0, 1]: (B,) -> (B, dim), for even dim.
 
     A network cannot easily tell t = 0.50 from t = 0.51 from the raw number.
     Sines and cosines at geometrically spaced frequencies give it a vector in

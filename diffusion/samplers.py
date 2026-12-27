@@ -40,8 +40,9 @@ def step(schedule, x0, eps, t, s, eta=0.0):
     deterministic, and for the linear schedule it is exactly an Euler step
     x_s = x_t + (s - t) v of the ODE dx/dt = v.
 
-    eta = 1 replaces part of eps by fresh noise, as much as the forward
-    process added between s and t. This is the DDPM (ancestral) step.
+    eta = 1 replaces a fraction of eps by fresh noise: the fraction of the
+    noise in x_t that the forward process added between s and t. This
+    samples the posterior q(x_s | x_t, x_0), the DDPM (ancestral) step.
     """
     alpha_t, sigma_t = coefficients(schedule, t, x0)
     alpha_s, sigma_s = coefficients(schedule, s, x0)
@@ -60,7 +61,7 @@ def sample(model, schedule, pred_type, x, steps=50, cond=None, null=None,
     """Generate samples from x ~ N(0, I) with `steps` network evaluations
     (twice as many with guidance)."""
     t_start = T_START[pred_type] if t_start is None else t_start
-    times = torch.linspace(t_start, 0, steps + 1, device=x.device)
+    times = torch.linspace(t_start, 0, steps + 1, device=x.device, dtype=x.dtype)
     for t, s in zip(times[:-1], times[1:]):
         t, s = t.expand(x.shape[0]), s.expand(x.shape[0])
         pred = guided(model, x, t, cond, null, guidance)
@@ -79,21 +80,20 @@ def sample_heun(model, schedule, pred_type, x, steps=25, cond=None, null=None,
     Each step costs two network evaluations (the last one costs one), so
     compare it with `sample` at twice the number of steps.
     """
-    def velocity(x, t):
-        pred = guided(model, x, t, cond, null, guidance)
-        return to_velocity(schedule, pred_type, pred, x, t)
-
     t_start = T_START[pred_type] if t_start is None else t_start
-    times = torch.linspace(t_start, 0, steps + 1, device=x.device)
+    times = torch.linspace(t_start, 0, steps + 1, device=x.device, dtype=x.dtype)
     for t, s in zip(times[:-1], times[1:]):
         dt = s - t
         t, s = t.expand(x.shape[0]), s.expand(x.shape[0])
-        v = velocity(x, t)
-        x_euler = x + dt * v
-        if s[0] > 0:  # average the slopes at both ends of the step
-            x = x + dt * 0.5 * (v + velocity(x_euler, s))
-        else:  # the conversion to a velocity may be singular at t = 0
-            x = x_euler
+        pred = guided(model, x, t, cond, null, guidance)
+        if s[0] > 0:  # Euler step, then average the slopes at both ends
+            v = to_velocity(schedule, pred_type, pred, x, t)
+            x_euler = x + dt * v
+            pred_s = guided(model, x_euler, s, cond, null, guidance)
+            x = x + dt * 0.5 * (v + to_velocity(schedule, pred_type, pred_s, x_euler, s))
+        else:  # the velocity may be singular at t = 0: finish with the step of `sample`
+            x0, eps = to_x0_eps(schedule, pred_type, pred, x, t)
+            x = step(schedule, x0, eps, t, s)
     return x
 # [/snippet]
 
@@ -103,12 +103,13 @@ def sample_heun(model, schedule, pred_type, x, steps=25, cond=None, null=None,
 def sdedit(model, schedule, pred_type, image, strength, steps=50, **kwargs):
     """Image-to-image without retraining (SDEdit): noise a given image to
     t = strength, then sample from there. Small strength keeps the image,
-    strength near 1 ignores it. `steps` counts the steps of the full
-    trajectory; only the part below `strength` is run."""
-    t = torch.full((image.shape[0],), strength, device=image.device)
+    strength 1 ignores it. Requires 0 < strength <= 1. `steps` counts the
+    steps of the full trajectory; only the part below `strength` is run."""
+    t_start = min(strength, T_START[pred_type])
+    t = torch.full((image.shape[0],), t_start, device=image.device, dtype=image.dtype)
     x = add_noise(schedule, image, torch.randn_like(image), t)
     steps = max(1, round(steps * strength))
-    return sample(model, schedule, pred_type, x, steps, t_start=strength, **kwargs)
+    return sample(model, schedule, pred_type, x, steps, t_start=t_start, **kwargs)
 # [/snippet]
 
 
@@ -120,7 +121,7 @@ def inpaint(model, schedule, pred_type, image, mask, steps=50, cond=None, null=N
     where mask = 0. After every step the known region is overwritten with
     the given image, noised to the current level."""
     t_start = T_START[pred_type]
-    times = torch.linspace(t_start, 0, steps + 1, device=image.device)
+    times = torch.linspace(t_start, 0, steps + 1, device=image.device, dtype=image.dtype)
     x = torch.randn_like(image)
     for t, s in zip(times[:-1], times[1:]):
         t, s = t.expand(x.shape[0]), s.expand(x.shape[0])

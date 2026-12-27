@@ -36,6 +36,7 @@ def test_tokenize():
     assert [VOCAB[i] for i in TOKENS[1, :2]] == ["green", "three"]
     assert (TOKENS[2] == PAD).all()
     assert tokenize(["unknown words here seven"])[0, 0] == VOCAB.index("seven")
+    assert tokenize(["Red seven."])[0, :2].tolist() == [VOCAB.index("red"), VOCAB.index("seven")]  # punctuation is ignored
 
 
 @pytest.mark.parametrize("make", [lambda: UNet(num_classes=10), lambda: DiT(num_classes=10)])
@@ -43,12 +44,17 @@ def test_label_models(make):
     model = make()
     assert model(X, T, LABEL).shape == X.shape
     assert torch.equal(model(X, T, None), model(X, T, torch.full((3,), 10)))  # None means the null label
+    for p in model.parameters():  # undo the zero initialisations so that the output depends on the input
+        if p.abs().max() == 0:
+            torch.nn.init.normal_(p, std=0.05)
+    assert not torch.allclose(model(X, T, torch.tensor([1, 1, 1])), model(X, T, torch.tensor([2, 2, 2])), atol=1e-5)
 
 
-def test_zero_initialised_outputs():
-    assert DiT(num_classes=10)(X, T, LABEL).abs().max() == 0  # proj_out starts at zero
+def test_zero_initialisations():
+    assert DiT(num_classes=10)(X, T, LABEL).abs().max() == 0  # the DiT output starts at zero
     unet = UNet(num_classes=10)
-    assert all(block.conv2.weight.abs().max() == 0 for level in unet.down for block in level[:1])
+    blocks = [level[0] for level in list(unet.down) + list(unet.up)] + [unet.mid[0], unet.mid[2]]
+    assert all(block.conv2.weight.abs().max() == 0 for block in blocks)  # every residual branch starts at zero
 
 
 def test_dit_block_is_identity_at_init():
@@ -122,3 +128,32 @@ def test_loss_decreases_and_ema_tracks():
     assert sum(losses[-20:]) < 0.5 * sum(losses[:20])
     gap = sum((a - b).abs().sum() for a, b in zip(ema.model.parameters(), model.parameters()))
     assert gap < 0.1 * sum(p.abs().sum() for p in model.parameters())
+
+
+def test_train_returns_the_averaged_model_and_drops_conditions():
+    torch.manual_seed(0)
+    from diffusion.train import train
+
+    seen = []
+
+    class Probe(MLP):
+        def forward(self, x, t, label=None):
+            seen.append(label.clone())
+            return super().forward(x, t, label)
+
+    model = Probe(num_classes=2, hidden=8, layers=1)
+    batches = lambda: (torch.randn(64, 2), torch.zeros(64, dtype=torch.long))
+    averaged = train(model, batches, get_schedule("linear"), "v", steps=50, null=2, p_drop=0.25, log_every=1000)
+    labels = torch.cat(seen)
+    assert set(labels.tolist()) == {0, 2} and 0.18 < (labels == 2).float().mean() < 0.32
+    assert averaged is not model and not any(p.requires_grad for p in averaged.parameters())
+
+
+@pytest.mark.parametrize("name", ["unet_label", "unet_label_vp", "dit_label", "unet_text", "dit_text", "unet_sketch"])
+def test_every_shipped_config_builds_and_runs(name):
+    from diffusion.configs import CONFIGS, NULL, build_model
+
+    cond = {"label": LABEL, "text": TOKENS, "sketch": torch.rand(3, 1, 32, 32)}[CONFIGS[name]["cond"]]
+    model = build_model(name)
+    assert model(X, T, cond).shape == X.shape
+    assert model(X, T, torch.full_like(cond, NULL[CONFIGS[name]["cond"]])).shape == X.shape

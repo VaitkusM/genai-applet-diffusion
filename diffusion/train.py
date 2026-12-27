@@ -50,7 +50,11 @@ def diffusion_loss(model, schedule, pred_type, x0, cond=None, time_sampling="uni
 
 # [snippet:ema]
 class EMA:
-    """Exponential moving average of the weights; samples are drawn from the average."""
+    """Exponential moving average of the weights; samples are drawn from the average.
+
+    The average starts at the initial weights, which keep the weight
+    decay**steps: train for several multiples of 1 / (1 - decay) steps.
+    """
 
     def __init__(self, model, decay=0.999):
         self.model = copy.deepcopy(model).eval().requires_grad_(False)
@@ -67,9 +71,9 @@ class EMA:
 def train(model, batches, schedule, pred_type, steps, lr=3e-4, null=None, p_drop=0.1,
           time_sampling="uniform", ema_decay=0.999, log_every=500):
     """Train `model` for `steps` steps. `batches()` returns (x0, cond); cond may be None."""
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.0)
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
     ema = EMA(model, ema_decay)
-    for step in range(1, steps + 1):
+    for i in range(1, steps + 1):
         x0, cond = batches()
         if cond is not None and null is not None:
             cond = drop_condition(cond, null, p_drop)
@@ -78,7 +82,7 @@ def train(model, batches, schedule, pred_type, steps, lr=3e-4, null=None, p_drop
         loss.backward()
         opt.step()
         ema.update(model)
-        if step % log_every == 0:
-            print(f"step {step:6d}  loss {loss.item():.4f}", flush=True)
+        if i % log_every == 0:
+            print(f"step {i:6d}  loss {loss.item():.4f}", flush=True)
     return ema.model
 # [/snippet]

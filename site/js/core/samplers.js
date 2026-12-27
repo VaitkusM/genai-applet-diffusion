@@ -68,36 +68,38 @@ export async function* sample(model, schedule, predType, x, {
 export async function* sampleHeun(model, schedule, predType, x, {
   steps = 25, cond = null, nullCond = null, guidance = 1.0, tStart = null,
 } = {}) {
-  const velocity = async (x, t) =>
-    toVelocity(schedule, predType, await guided(model, x, t, cond, nullCond, guidance), x, t);
   const times = timeGrid(tStart ?? T_START[predType], steps);
   for (let i = 0; i < steps; i++) {
     const t = times[i], s = times[i + 1], dt = s - t;
-    const v = await velocity(x, t);
-    const xEuler = new Float32Array(x.length);
-    for (let j = 0; j < x.length; j++) xEuler[j] = x[j] + dt * v[j];
-    let next = xEuler;
-    if (s > 0) { // average the slopes at both ends of the step
-      const v2 = await velocity(xEuler, s);
-      next = new Float32Array(x.length);
+    const pred = await guided(model, x, t, cond, nullCond, guidance);
+    const [x0, eps] = toX0Eps(schedule, predType, pred, x, t);
+    if (s > 0) { // Euler step, then average the slopes at both ends
+      const v = toVelocity(schedule, predType, pred, x, t);
+      const xEuler = new Float32Array(x.length);
+      for (let j = 0; j < x.length; j++) xEuler[j] = x[j] + dt * v[j];
+      const predS = await guided(model, xEuler, s, cond, nullCond, guidance);
+      const v2 = toVelocity(schedule, predType, predS, xEuler, s);
+      const next = new Float32Array(x.length);
       for (let j = 0; j < x.length; j++) next[j] = x[j] + dt * 0.5 * (v[j] + v2[j]);
+      x = next;
+    } else { // the velocity may be singular at t = 0: finish with the step of `sample`
+      x = step(schedule, x0, eps, t, s);
     }
-    const [x0] = toX0Eps(schedule, 'v', v, x, t); // x_0 estimate at time t, for display
-    x = next;
     yield { i, t, s, x, x0 };
   }
 }
 
 /**
- * SDEdit: noise a given image to t = strength, then sample from there.
+ * SDEdit: noise a given image to t = strength, then sample from there. Requires 0 < strength <= 1.
  * `steps` counts the steps of the full trajectory; only the part below
  * `strength` is run. Yields like `sample`.
  */
 export async function* sdedit(model, schedule, predType, image, strength, { steps = 50, rng, ...options } = {}) {
-  const x = addNoise(schedule, image, rng.normals(image.length), strength);
-  yield { i: -1, t: strength, s: strength, x, x0: image };
+  const tStart = Math.min(strength, T_START[predType]);
+  const x = addNoise(schedule, image, rng.normals(image.length), tStart);
+  yield { i: -1, t: tStart, s: tStart, x, x0: image };
   steps = Math.max(1, Math.round(steps * strength));
-  yield* sample(model, schedule, predType, x, { ...options, steps, tStart: strength, rng });
+  yield* sample(model, schedule, predType, x, { ...options, steps, tStart, rng });
 }
 
 /**
