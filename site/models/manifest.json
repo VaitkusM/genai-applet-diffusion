@@ -56,6 +56,17 @@
    "null": 10,
    "parameters": 2025219
   },
+  "dit_label": {
+   "arch": "dit",
+   "cond": "label",
+   "schedule": "linear",
+   "pred_type": "v",
+   "files": {
+    "network": "dit_label.onnx"
+   },
+   "null": 10,
+   "parameters": 1869104
+  },
   "unet_text": {
    "arch": "unet",
    "cond": "text",
