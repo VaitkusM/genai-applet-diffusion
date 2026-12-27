@@ -1,14 +1,14 @@
-<h2>From here to production models</h2>
-<p>The models on this page have the same structure as current text-to-image systems. The differences are of scale and engineering:</p>
+<h2>Innen a nagy modellekig</h2>
+<p>Az oldal modelljeinek felépítése megegyezik a mai, szövegből képet generáló rendszerekével. A különbség a méretben és a mérnöki megoldásokban van:</p>
 <ul>
-  <li><strong>Latent space.</strong> Large models do not operate on pixels. A separately trained autoencoder compresses the image, typically by a factor of 8 per side, and the diffusion model is trained on its latents (Rombach et al., 2022). Everything on this page applies unchanged with $x_0$ a latent.</li>
-  <li><strong>Scale.</strong> Billions of parameters and of captioned images instead of millions and tens of thousands; pretrained text encoders with their own billions of parameters.</li>
-  <li><strong>Noise levels.</strong> Higher resolutions need more noise to destroy the same amount of information, so time sampling and sampling steps are shifted towards $t = 1$ (Esser et al., 2024). The EDM framework (Karras et al., 2022) analyses these design choices systematically.</li>
-  <li><strong>Fewer steps.</strong> Higher-order solvers reduce the number of steps to 10–20; distillation trains a student that needs one to four (consistency models and adversarial distillation).</li>
-  <li><strong>Other modalities.</strong> Video, audio and 3D models use the same training objective and samplers on different data representations.</li>
+  <li><strong>Látens tér.</strong> A legtöbb nagy modell nem a képpontokon dolgozik. Egy külön tanított autoenkóder tömöríti a képet, oldalanként jellemzően nyolcadára, és a diffúziós modell ennek látens reprezentációin tanul (Rombach és mtsai., 2022). Az oldalon leírtak változatlanul érvényesek, ha $x_0$ egy látens reprezentáció.</li>
+  <li><strong>Méret.</strong> Kétmillió paraméter és 60 000 kép helyett több százmillió vagy több milliárd paraméter, a tanítóhalmazban pedig több százmillió vagy több milliárd képleírással ellátott kép; ehhez jönnek az előtanított szövegkódolók, amelyek maguk is hasonló méretűek.</li>
+  <li><strong>Zajszintek.</strong> Nagyobb felbontáson több zaj kell ugyanannyi információ megsemmisítéséhez, ezért az időpontok mintavételezése és a mintavételezési lépések $t = 1$ felé tolódnak (Esser és mtsai., 2024). Ezeket a tervezési döntéseket az EDM keretrendszer (Karras és mtsai., 2022) elemzi rendszerezetten.</li>
+  <li><strong>Kevesebb lépés.</strong> Magasabb rendű megoldókkal 10–20 lépés is elég; a desztilláció olyan tanulómodellt tanít, amelynek egy–négy lépés kell (konzisztenciamodellek, adverzariális desztilláció).</li>
+  <li><strong>Más modalitások.</strong> Sok videó-, hang- és 3D-modell ugyanezt a tanítási célfüggvényt és ugyanezeket a mintavételezőket használja, más adatreprezentáción.</li>
 </ul>
 
-<h3>References</h3>
+<h3>Hivatkozások és további olvasnivaló</h3>
 <ol class="references">
   <li>J. Sohl-Dickstein, E. Weiss, N. Maheswaranathan, S. Ganguli. Deep unsupervised learning using nonequilibrium thermodynamics. ICML 2015.</li>
   <li>J. Ho, A. Jain, P. Abbeel. Denoising diffusion probabilistic models. NeurIPS 2020.</li>
@@ -34,5 +34,5 @@
   <li>P. Esser, S. Kulal, A. Blattmann, et al. Scaling rectified flow transformers for high-resolution image synthesis. ICML 2024.</li>
 </ol>
 <footer class="site-footer">
-  <p>Code and text: MIT licence. The image models are trained on MNIST (Y. LeCun, C. Cortes, C. J. C. Burges). For teaching and research use.</p>
+  <p>Kód és szöveg: MIT-licenc. A képmodellek az MNIST adathalmazon tanultak (Y. LeCun, C. Cortes, C. J. C. Burges). Oktatási és kutatási célra.</p>
 </footer>

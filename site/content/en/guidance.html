@@ -1,5 +1,5 @@
 <h2>Conditioning and guidance</h2>
-<p>To generate a sample of a given class, of a given description, or consistent with a given image, the network receives the condition $c$ as a further input: $f_\theta(x_t, t, c)$. Training is unchanged except that data comes in pairs $(x_0, c)$; the network then approximates $\E[\,\text{target} \mid x_t, c\,]$, and the samplers of the previous section produce samples of $p(x_0 \mid c)$.</p>
+<p>To generate a sample of a given class, of a given description, or consistent with a given image, the network receives the condition $c$ as a further input: $f_\theta(x_t, t, c)$. Training is unchanged except that data comes in pairs $(x_0, c)$; the network then approximates $\E[\,y \mid x_t, c\,]$, and the samplers of the previous section produce samples of $p(x_0 \mid c)$.</p>
 <p>For a class label the simplest mechanism is a learned vector per class, added to the embedding of the time (see <a href="#architectures">Architectures</a>).</p>
 <gd-code snippet="label_embedding"></gd-code>
 

@@ -1,21 +1,21 @@
-<h2>Text conditioning</h2>
-<p>A text prompt is a sequence of variable content and length, and different words concern different parts of the image. It is therefore passed to the image network as a sequence of vectors, one per token, and not as a single vector.</p>
+<h2>Szöveges feltétel</h2>
+<p>A szöveges prompt változó tartalmú és hosszúságú sorozat, és a különböző szavak a kép különböző részeire vonatkoznak. A képhálózat ezért nem egyetlen vektorként kapja meg, hanem vektorok sorozataként, tokenenként eggyel.</p>
 
-<h3>From text to vectors</h3>
-<p>A tokenizer maps the prompt to integer ids, and a text encoder, a transformer, maps the ids to vectors. Self-attention in the encoder lets each vector depend on the whole prompt.</p>
+<h3>Szövegből vektorok</h3>
+<p>A tokenizáló a promptot egész számú azonosítókra képezi le, a szövegkódoló pedig, amely maga is transzformer, az azonosítókat vektorokra. A kódoló önfigyelme (self-attention) révén minden vektor függhet a prompt többi szavától.</p>
 <gd-code snippet="tokenize"></gd-code>
 <gd-code snippet="text_encoder"></gd-code>
-<p class="note">Production models use large pretrained encoders (CLIP, T5) and keep them frozen: understanding language is learned from text, not from captioned images. The captions of this page's dataset come from a grammar of 24 words (“a thick red seven on a blue background”), so a two-layer encoder trained together with the image model is sufficient.</p>
+<p class="note">A nagy modellek előtanított, nagyméretű kódolókat használnak (CLIP: kép–képleírás párokon tanult; T5: szövegen tanult), és a súlyaikat befagyasztják. Egy ilyen kódoló sokkal több nyelvi adatot látott, mint amennyit a diffúziós modell tanítóhalmazának képleírásai tartalmaznak. Az oldal adathalmazának képleírásai egy 24 szavas nyelvtanból származnak („a thick yellow seven on a blue background”), ezért elegendő egy kétrétegű kódoló, amely a képmodellel együtt tanul.</p>
 
-<h3>Feeding the sequence to the image network</h3>
-<p><strong>Cross-attention.</strong> An attention layer whose queries come from the image positions and whose keys and values come from the text tokens. Every image position reads a weighted mixture of token vectors, with weights that depend on what the position currently contains. This is the mechanism of Stable Diffusion's U-Net; our U-Net uses it at the 16×16 and 8×8 resolutions.</p>
+<h3>A sorozat bevezetése a képhálózatba</h3>
+<p><strong>Keresztfigyelem (cross-attention).</strong> Olyan figyelemréteg, amelynek lekérdezései a képpozíciókból, kulcsai és értékei a szövegtokenekből származnak. Minden képpozíció a tokenvektorok súlyozott keverékét olvassa ki, a súlyok pedig attól függnek, hogy a pozíció éppen mit tartalmaz. Így működik a Stable Diffusion U-Netje; az itteni U-Net a 16×16-os és a 8×8-as felbontáson használja.</p>
 <gd-code snippet="attention"></gd-code>
-<p><strong>Joint attention.</strong> In a transformer the text tokens can be appended to the image tokens, and the ordinary self-attention then runs over the joint sequence. Information flows in both directions, so the text representation is updated along with the image. Stable Diffusion 3 and FLUX work this way, with separate weights for the two kinds of token; our DiT shares the weights.</p>
-<p>The encoder and the image network are wrapped into one model, called like all others:</p>
+<p><strong>Közös figyelem (joint attention).</strong> Transzformerben a szövegtokenek a képtokenek után fűzhetők, és a szokásos önfigyelem ekkor a közös sorozaton fut. Az információ mindkét irányban áramlik, így a képpel együtt a szöveg reprezentációja is frissül. Így működik a Stable Diffusion 3 és a FLUX. Az SD3 a kétféle tokenhez külön súlyokat tart fenn; a FLUX csak az első blokkjaiban, a többiben közösek a súlyok; az itteni DiT-ben végig közösek.</p>
+<p>A kódolót és a képhálózatot egyetlen modell fogja össze, amely ugyanúgy hívható, mint az összes többi:</p>
 <gd-code snippet="text_conditioned"></gd-code>
 
-<h3>Guidance with text</h3>
-<p>Classifier-free guidance carries over directly. During training the caption is replaced by the empty prompt with probability 0.1; during sampling the empty prompt provides the unconditional prediction. A <em>negative prompt</em> replaces the empty prompt in that role: guidance then pushes away from what the negative prompt describes.</p>
+<h3>Irányítás szöveggel</h3>
+<p>Az osztályozó nélküli irányítás változtatás nélkül alkalmazható. Tanításkor a képleírás helyére 0,1 valószínűséggel az üres prompt kerül; mintavételezéskor az üres prompt adja a feltétel nélküli predikciót. A <em>negatív prompt</em> ebben a szerepben váltja fel az üres promptot: az irányítás ekkor eltávolít attól, amit a negatív prompt leír.</p>
 <gd-demo name="text-to-image"></gd-demo>
-<p>The maps under the images show where each token is attended to. Words that describe the digit receive attention on the stroke, words that describe the background on the remaining area.</p>
-<p class="note">Five combinations of digit and colour were excluded from the training data: purple zero, green three, yellow five, red seven and blue eight. The model still generates them, because it has learned the digit and its colour as separate factors. This composition of known concepts into unseen combinations is what makes text conditioning more useful than a fixed set of classes.</p>
+<p>A képek alatti térképek azt mutatják, hogy az egyes tokenekre a kép mely részei figyelnek. A számjegyet leíró szavak a számjegy vonalán kapnak figyelmet, a hátteret leíró szavak a fennmaradó területen.</p>
+<p class="note">A tanítóadatokból öt számjegy–szín kombináció kimaradt: a lila nulla, a zöld hármas, a sárga ötös, a piros hetes és a kék nyolcas. A modell ezeket is előállítja, mert a számjegyet és a színét külön tényezőként tanulta meg. Az ismert fogalmak nem látott kombinációkká való összetétele miatt hasznosabb a szöveges feltétel, mint az osztályok rögzített halmaza.</p>

@@ -1,38 +1,42 @@
-<h2>Training</h2>
-<p>To reverse the forward process we need to know, for a noisy $x_t$, which data it came from. A network $f_\theta(x_t, t)$ is trained to predict this by regression. There are three common choices of what it predicts:</p>
+<h2>Tanítás</h2>
+<p>Az előre irányú folyamat megfordításához becsülni kell, hogy egy zajos $x_t$ melyik adatból keletkezett. Ezt a becslést egy $f_\theta(x_t, t)$ hálózat adja, amelyet regresszióval tanítunk. A becsült mennyiségre három választás terjedt el:</p>
 <table class="plain">
-  <tr><th>Prediction</th><th>Target</th><th>Used by</th></tr>
-  <tr><td>noise, <code>"eps"</code></td><td>$\eps$</td><td>DDPM, Stable Diffusion 1.x</td></tr>
-  <tr><td>clean sample, <code>"x0"</code></td><td>$x_0$</td><td>some pixel-space and distilled models</td></tr>
-  <tr><td>velocity, <code>"v"</code></td><td>$v = \dot\alpha_t\, x_0 + \dot\sigma_t\, \eps$</td><td>flow matching, Stable Diffusion 3, FLUX</td></tr>
+  <tr><th>Predikció</th><th>Célérték</th><th>Példák</th></tr>
+  <tr><td>zaj, <code>"eps"</code></td><td>$\eps$</td><td>DDPM, Stable Diffusion 1.x</td></tr>
+  <tr><td>tiszta minta, <code>"x0"</code></td><td>$x_0$</td><td>egyes, közvetlenül a képpontokon működő modellek</td></tr>
+  <tr><td>sebesség, <code>"v"</code></td><td>$v = \dot\alpha_t\, x_0 + \dot\sigma_t\, \eps$</td><td>flow matching, Stable Diffusion 3, FLUX</td></tr>
 </table>
-<p>The velocity is the time derivative of $x_t$ along the path with $x_0$ and $\eps$ held fixed. For the linear schedule it is $v = \eps - x_0$, the same for all $t$.</p>
+<p>A sebesség az $x_t$ idő szerinti deriváltja a pálya mentén, rögzített $x_0$ és $\eps$ mellett. Lineáris ütemezésnél $v = \eps - x_0$, vagyis minden $t$-re ugyanaz. (Salimans és Ho, 2022, „$v$-predikciója” $\alpha_t \eps - \sigma_t x_0$; koszinuszütemezésnél ez az itteni sebesség $\pi/2$-vel osztva.)</p>
 <gd-code snippet="target"></gd-code>
-<p>The loss is the mean squared error between prediction and target, with $x_0$ drawn from the data, $\eps$ from a Gaussian, and $t$ at random:</p>
-$$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \sigma_t \eps,\ t) - \text{target} \big\|^2 .$$
+<p>A veszteség a predikció és az $y$ célérték (a fenti három egyike) közötti átlagos négyzetes hiba, ahol $x_0$ az adatokból, $\eps$ Gauss-eloszlásból származik, $t$ pedig véletlen:</p>
+$$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \sigma_t \eps,\ t) - y \big\|^2 .$$
 <gd-code snippet="loss"></gd-code>
 
-<h3>What the network learns</h3>
-<p>Many pairs $(x_0, \eps)$ produce the same $x_t$, and the network sees only $x_t$. The minimiser of a squared error is the conditional mean, so the optimal network outputs the average target over all pairs consistent with its input:</p>
-$$f^*(x, t) = \E\big[\, \text{target} \mid x_t = x \,\big].$$
-<p>For $x_0$-prediction this is the posterior mean $\E[x_0 \mid x_t]$, the best denoiser in the least-squares sense. For a finite dataset $\{x_0^{(i)}\}$ it can be written down: by Bayes' rule each data point gets a weight $w_i \propto \exp\!\big(-\|x - \alpha_t x_0^{(i)}\|^2 / 2\sigma_t^2\big)$, and $\E[x_0 \mid x_t = x] = \sum_i w_i\, x_0^{(i)}$. The demo evaluates this formula. At high noise every data point is plausible and the prediction is close to the mean of the data; as $t \to 0$ the weights concentrate on the nearest point.</p>
+<h3>Mit tanul meg a hálózat</h3>
+<p>Sokféle $(x_0, \eps)$ pár adja ugyanazt az $x_t$-t, a hálózat pedig csak $x_t$-t látja. A négyzetes hibát a feltételes várható érték minimalizálja, ezért az optimális hálózat kimenete a célérték átlaga a bemenetével összeegyeztethető összes párra:</p>
+$$f^*(x, t) = \E\big[\, y \mid x_t = x \,\big].$$
+<p>$x_0$-predikciónál ez az $\E[x_0 \mid x_t]$ a posteriori várható érték, vagyis a legkisebb négyzetek értelmében legjobb zajtalanító. Véges $\{x_0^{(i)}\}$ adathalmazra zárt alakban felírható: a Bayes-tétel szerint minden adatpont $\gamma_i \propto \exp\!\big(-\|x - \alpha_t x_0^{(i)}\|^2 / 2\sigma_t^2\big)$ súlyt kap, a súlyok összege egyre normált, és $\E[x_0 \mid x_t = x] = \sum_i \gamma_i\, x_0^{(i)}$. A demó ezt a képletet értékeli ki. Nagy zajnál minden adatpont szóba jöhet, a predikció az adatok átlagához közeli; $t \to 0$ esetén a súlyok a legközelebbi pontra összpontosulnak.</p>
 <gd-demo name="posterior"></gd-demo>
-<p>For $v$-prediction the optimum is the <em>marginal velocity</em> $v^*(x, t) = \E[\dot\alpha_t x_0 + \dot\sigma_t \eps \mid x_t = x]$. Its significance: the ordinary differential equation $\d x / \d t = v^*(x, t)$ transports samples such that, if $x_1 \sim p_1$, then $x_t \sim p_t$ for all $t$. The individual training paths (straight lines, for the linear schedule) cross each other; the field that the network learns is their local average, and its trajectories do not cross. This is the statement that flow matching rests on (Lipman et al., 2023), and the reason the next section can sample by solving an ODE.</p>
-<p class="note">A network trained on a finite dataset to the exact optimum would reproduce the training points. Generalisation comes from the network not fitting the formula above exactly; its architecture decides how it deviates.</p>
+<p>$v$-predikciónál az optimum a <em>marginális sebesség</em>: $v^*(x, t) = \E[\dot\alpha_t x_0 + \dot\sigma_t \eps \mid x_t = x]$. A $\d x / \d t = v^*(x, t)$ közönséges differenciálegyenlet úgy mozgatja a mintákat, hogy ha $x_1 \sim p_1$, akkor $x_t \sim p_t$ minden $t$-re. Az egyes tanítópályák (lineáris ütemezésnél egyenes szakaszok) keresztezik egymást. A hálózat által megtanult sebességmező ezek lokális átlaga, és a trajektóriái nem keresztezik egymást. Erre az állításra épül a flow matching (Lipman és mtsai., 2023), és emiatt lehet a következő fejezetben egy közönséges differenciálegyenlet megoldásával mintát venni.</p>
+<p class="note">Ha egy hálózat véges adathalmazon pontosan elérné az optimumot, a tanítópontokat adná vissza. Az általánosítás abból fakad, hogy a hálózat a fenti képletet nem illeszti pontosan; hogy miben tér el tőle, az az architektúrán, a kapacitáson és a tanításon múlik.</p>
 
-<h3>The three predictions are equivalent</h3>
-<p>Given $x_t$, any one of $\eps$, $x_0$ and $v$ determines the other two: $x_t = \alpha_t x_0 + \sigma_t \eps$ is one linear equation in $(x_0, \eps)$ and the prediction supplies a second. The samplers below convert every prediction to the pair $(\hat x_0, \hat\eps)$.</p>
+<h3>A három predikció egyenértékű</h3>
+<p>Adott $x_t$ mellett $\eps$, $x_0$ és $v$ bármelyike meghatározza a másik kettőt: $x_t = \alpha_t x_0 + \sigma_t \eps$ egy lineáris egyenlet az $(x_0, \eps)$ párra, a predikció pedig egy másodikat ad hozzá. Az alábbi mintavételezők minden predikciót az $(\hat x_0, \hat\eps)$ párra számolnak át.</p>
 <gd-code snippet="to_x0_eps"></gd-code>
-<p>The choices still differ in two ways.</p>
+<p>A gyakorlatban két dologban különböznek.</p>
 <ul>
-  <li><strong>Weighting.</strong> For a fixed $x_t$, the errors are proportional: $\hat\eps - \eps = -(\alpha_t / \sigma_t)(\hat x_0 - x_0)$, and for the linear schedule $\hat v - v = -(\hat x_0 - x_0) / t$. An unweighted loss on one target is a weighted loss on another. Predicting $\eps$ puts little weight on high noise levels, predicting $x_0$ little on low ones.</li>
-  <li><strong>Conditioning at the ends.</strong> At $t = 1$ the input is the noise itself, so an $\eps$-prediction carries no information about $x_0$, and recovering $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ divides by zero. At $t = 0$ the same happens to an $x_0$-prediction and $\hat\eps$. The velocity is well behaved at both ends.</li>
+  <li><strong>Súlyozás.</strong> Rögzített $x_t$ mellett a hibák arányosak egymással: $\hat\eps - \eps = -(\alpha_t / \sigma_t)(\hat x_0 - x_0)$, lineáris ütemezésnél pedig $\hat v - v = -(\hat x_0 - x_0) / t$. Az egyik célértéken vett súlyozatlan veszteség egy másik célértéken súlyozott veszteség: $\|\hat\eps - \eps\|^2 = \mathrm{SNR}(t)\, \|\hat x_0 - x_0\|^2$. Az $\eps$-veszteség nagy zajnál kis súllyal veszi figyelembe $\hat x_0$ hibáját, az $x_0$-veszteség kis zajnál $\hat\eps$ hibáját.</li>
+  <li><strong>Numerikus viselkedés a végpontokban.</strong> $t = 1$-nél a bemenet maga a zaj, így az $\eps$-predikció semmit sem mond $x_0$-ról, és az $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ visszaszámolás nullával oszt. $t = 0$-nál ugyanez történik az $x_0$-predikcióval és $\hat\eps$-nal. Lineáris és koszinuszütemezésnél a sebesség mindkét végpontban jól viselkedik. Lineáris β ütemezésnél $\dot\sigma_t$ divergál $t = 0$-nál; ez az egyik oka annak, hogy a DDPM $\eps$-t becsli.</li>
 </ul>
 
-<h3>Training loop</h3>
-<p>Times are drawn uniformly, or from a logit-normal distribution that concentrates on intermediate noise levels, where the prediction is hardest (Esser et al., 2024). Samples are drawn from an exponential moving average of the weights, which varies less than the weights themselves.</p>
+<h3>A tanítóciklus</h3>
+<p>Az időpontokat egyenletes eloszlásból húzzuk, vagy logit-normális eloszlásból, amely a közepes zajszintekre összpontosít, ahol a becslés a legnehezebb (Esser és mtsai., 2024). A mintavételezés a súlyok exponenciális mozgóátlagát használja, amely kevésbé ingadozik, mint maguk a súlyok.</p>
 <gd-code snippet="sample_time"></gd-code>
+<gd-code snippet="ema"></gd-code>
 <gd-code snippet="train_loop"></gd-code>
-<p>The demo runs this loop in the browser on a small MLP. The points are samples of the current model, always generated from the same noise.</p>
+<p>A <code>null</code> és a <code>p_drop</code> argumentum a feltételes tanításhoz tartozik; magyarázatuk a <a href="#guidance">Kondicionálás és irányítás</a> fejezetben található.</p>
+<p>A demó ezt a ciklust futtatja a böngészőben, az alábbi hálózaton. A pontok az aktuális modell mintái, mindig ugyanabból a zajból generálva.</p>
+<gd-code snippet="mlp"></gd-code>
 <gd-demo name="training-2d"></gd-demo>
-<p class="note">The loss does not go to zero. Its minimum is the variance of the target given $x_t$, which is positive whenever several data points are consistent with $x_t$. A loss curve that has flattened says little about sample quality; look at samples.</p>
+<p class="note">A veszteség nem csökken nulláig. A minimuma a célérték $x_t$ melletti feltételes szórásnégyzetének átlaga, amely pozitív, ha $x_t$ több adatponttal is összeegyeztethető. Az ellaposodott veszteséggörbe keveset mond a minták minőségéről; a mintákat kell megnézni.</p>
+<p class="note">A súlyozás két hatása a demóban is látszik. $x_0$-predikciónál a minták tömörebben helyezkednek el, mint az adatok: a kis zajnál elkövetett hibák súlya kicsi, és az utolsó lépések simított becslést adnak vissza. $\eps$-predikciónál és logit-normális időpontoknál az adatok egy része kimarad: ritkán sorsolódnak $t = 1$ közeli időpontok, pedig a mintavételezés innen indul, és $\hat x_0$ itt a legérzékenyebb $\hat\eps$ hibájára.</p>

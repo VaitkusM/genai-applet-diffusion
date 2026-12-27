@@ -1,16 +1,16 @@
-<h2>Conditioning and guidance</h2>
-<p>To generate a sample of a given class, of a given description, or consistent with a given image, the network receives the condition $c$ as a further input: $f_\theta(x_t, t, c)$. Training is unchanged except that data comes in pairs $(x_0, c)$; the network then approximates $\E[\,\text{target} \mid x_t, c\,]$, and the samplers of the previous section produce samples of $p(x_0 \mid c)$.</p>
-<p>For a class label the simplest mechanism is a learned vector per class, added to the embedding of the time (see <a href="#architectures">Architectures</a>).</p>
+<h2>Kondicionálás és irányítás</h2>
+<p>Ha adott osztályú, adott leírásnak megfelelő vagy adott képpel összhangban álló mintát szeretnénk generálni, a hálózat a $c$ feltételt további bemenetként kapja meg: $f_\theta(x_t, t, c)$. A tanítás csak annyiban változik, hogy az adatok $(x_0, c)$ párokból állnak; a hálózat ekkor az $\E[\,y \mid x_t, c\,]$ feltételes várható értéket közelíti, az előző fejezet mintavételezői pedig a $p(x_0 \mid c)$ eloszlásból adnak mintákat.</p>
+<p>Osztálycímke esetén a legegyszerűbb megoldás osztályonként egy tanult vektor, amely az idő beágyazásához adódik hozzá (lásd: <a href="#architectures">Architektúrák</a>).</p>
 <gd-code snippet="label_embedding"></gd-code>
 
-<h3>Classifier-free guidance</h3>
-<p>Samples of a conditional model often follow the condition only loosely. Classifier-free guidance (Ho and Salimans, 2022) strengthens it. One network is trained as both a conditional and an unconditional model, by replacing the condition with a null value in a fraction of the training samples (10% here):</p>
+<h3>Osztályozó nélküli irányítás</h3>
+<p>A feltételes modell mintái gyakran csak lazán követik a feltételt. Az osztályozó nélküli irányítás (classifier-free guidance; Ho és Salimans, 2022) ezt a kapcsolatot erősíti. Egyetlen hálózat tanul meg egyszerre egy feltételes és egy feltétel nélküli modellt úgy, hogy a tanítóminták egy részében (itt 10%-ában) a feltétel helyére üres feltétel kerül:</p>
 <gd-code snippet="drop_condition"></gd-code>
-<p>At sampling time both predictions are computed and extrapolated:</p>
+<p>Mintavételezéskor mindkét predikciót kiszámítjuk, és extrapolálunk belőlük:</p>
 $$\tilde f = f_\theta(x_t, t, \varnothing) + w\, \big( f_\theta(x_t, t, c) - f_\theta(x_t, t, \varnothing) \big).$$
 <gd-code snippet="guided"></gd-code>
-<p>With $w = 0$ this is the unconditional model, with $w = 1$ the conditional one. For $w > 1$ the prediction is pushed further in the direction in which the condition changes it. The formula is the same for all three prediction types, because they are related by affine maps.</p>
-<p>An interpretation: the noise prediction is a scaled score, $\hat\eps = -\sigma_t \nabla_x \log p_t(x)$. The difference of conditional and unconditional score is $\nabla_x \log p_t(c \mid x)$ by Bayes' rule, the gradient of an implicit classifier. Guidance follows the score of $p_t(x)\, p_t(c \mid x)^w$: it moves samples to where the condition is more clearly recognisable. This increases agreement with the condition and reduces diversity. Large $w$ pushes samples out of the data distribution; in images this shows as oversaturation and oversimplified shapes.</p>
+<p>$w = 0$ a feltétel nélküli, $w = 1$ a feltételes modellt adja. $w > 1$ esetén a predikció még tovább tolódik abba az irányba, amerre a feltétel módosítja. A képlet mindhárom predikciótípusra ugyanaz, mert ezeket affin leképezések kapcsolják össze.</p>
+<p>Az eljárás a $\nabla_x \log p_t(x)$ score-függvénnyel értelmezhető, amely a zajos adatok logaritmikus sűrűségének gradiense (Y. Song és mtsai., 2021). Az optimális zajpredikció a score-függvény skalárszorosa: $\hat\eps = -\sigma_t \nabla_x \log p_t(x)$. A feltételes és a feltétel nélküli score-függvény különbsége a Bayes-tétel szerint $\nabla_x \log p_t(c \mid x)$, egy implicit osztályozó gradiense. Az irányítás a $p_t(x)\, p_t(c \mid x)^w$ kifejezés score-függvényét követi: oda viszi a mintákat, ahol a feltétel egyértelműbben felismerhető. Ettől a minták jobban megfelelnek a feltételnek, a változatosságuk viszont csökken. Nagy $w$ mellett a minták kikerülnek az adateloszlásból; képeken ez túltelített színekben és túlzottan leegyszerűsödött formákban jelentkezik.</p>
 <gd-demo name="guidance-2d" guidance="2"></gd-demo>
 <gd-demo name="guidance-image"></gd-demo>
-<p class="note">Guidance doubles the cost of sampling: two network evaluations per step. Some papers write the formula as $f_c + w' (f_c - f_\varnothing)$; then $w' = w - 1$.</p>
+<p class="note">Az irányítás megkétszerezi a mintavételezés költségét: lépésenként két hálókiértékelés kell. Egyes cikkek a képletet $f_c + w' (f_c - f_\varnothing)$ alakban írják; ekkor $w' = w - 1$.</p>

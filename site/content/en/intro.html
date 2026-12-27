@@ -4,7 +4,7 @@
 <h3>Setting</h3>
 <p>We are given samples $x_0 \in \R^d$ from an unknown data distribution $p_\text{data}$ and want to draw new ones. All models here are built on one construction: mix a data sample with Gaussian noise $\eps \sim \N(0, I)$,</p>
 $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad t \in [0, 1],$$
-<p>where $\alpha_t$ falls from 1 to 0 and $\sigma_t$ rises from 0 to 1. At $t = 0$ this is data, at $t = 1$ it is pure noise. A network is trained to predict, from $x_t$ and $t$, what was mixed. Sampling starts from noise at $t = 1$ and uses the network to move step by step to $t = 0$.</p>
+<p>where $\alpha_t$ falls from 1 to 0 and $\sigma_t$ rises from 0 to 1. At $t = 0$ this is data, at $t = 1$ it is pure noise. A network is trained to predict, from $x_t$ and $t$, the components of the mixture. Sampling starts from noise at $t = 1$ and uses the network to move step by step to $t = 0$.</p>
 <p>DDPM-style diffusion and flow matching (rectified flow) are two instances of this construction. They differ in the choice of $\alpha_t, \sigma_t$ and in which quantity the network predicts.</p>
 
 <h3>Notation</h3>

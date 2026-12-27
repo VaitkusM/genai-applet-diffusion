@@ -1,22 +1,22 @@
-<h2>Noising paths</h2>
-<p>The forward process defines, for every time $t$, a noised version of a data sample:</p>
+<h2>Zajosítási pályák</h2>
+<p>Az előre irányú folyamat minden $t$ időponthoz megadja az adatminta egy zajos változatát:</p>
 $$x_t = \alpha_t\, x_0 + \sigma_t\, \eps, \qquad \eps \sim \N(0, I).$$
-<p>Given $x_0$, the noised sample is Gaussian: $p_t(x_t \mid x_0) = \N(\alpha_t x_0,\ \sigma_t^2 I)$. Averaged over the data it has the marginal distribution $p_t(x_t) = \int p_t(x_t \mid x_0)\, p_\text{data}(x_0)\, \d x_0$. The boundary conditions $\alpha_0 = 1, \sigma_0 = 0$ and $\alpha_1 = 0, \sigma_1 = 1$ give $p_0 = p_\text{data}$ and $p_1 = \N(0, I)$: the family $p_t$ is a path of distributions from the data to a distribution we can sample.</p>
-<p>Two properties make this practical. Sampling $x_t$ for any $t$ takes one line and no simulation. And $p_1$ does not depend on the data, so generation can start from it.</p>
+<p>Rögzített $x_0$ mellett a zajos minta Gauss-eloszlású: $p_t(x_t \mid x_0) = \N(\alpha_t x_0,\ \sigma_t^2 I)$. Az adatokra átlagolva ebből a $p_t(x_t) = \int p_t(x_t \mid x_0)\, p_\text{data}(x_0)\, \d x_0$ peremeloszlás adódik. Az $\alpha_0 = 1, \sigma_0 = 0$ és $\alpha_1 = 0, \sigma_1 = 1$ peremfeltételekből $p_0 = p_\text{data}$ és $p_1 = \N(0, I)$ következik: a $p_t$ eloszláscsalád valószínűségi pálya, amely az adateloszlást egy könnyen mintavételezhető eloszlással köti össze.</p>
+<p>Az $x_t$ bármely $t$-re közvetlenül mintavételezhető, a korábbi időpontok szimulálása nélkül. A $p_1$ eloszlás nem függ az adatoktól, ezért a generálás innen indulhat.</p>
 <gd-code snippet="add_noise"></gd-code>
 <gd-demo name="noising"></gd-demo>
 
-<h3>Schedules</h3>
-<p>The pair $(\alpha_t, \sigma_t)$ is called the noise schedule. Three common choices:</p>
+<h3>Ütemezések</h3>
+<p>Az $(\alpha_t, \sigma_t)$ pár neve zajütemezés. Három gyakori választás:</p>
 <ul>
-  <li><strong>Linear</strong>, $\alpha_t = 1 - t$, $\sigma_t = t$. The sample moves on a straight line from $x_0$ to $\eps$. This is the path of rectified flow and of flow matching with the optimal-transport conditional path, used by Stable Diffusion 3 and FLUX.</li>
-  <li><strong>Cosine</strong>, $\alpha_t = \cos(\tfrac{\pi}{2} t)$, $\sigma_t = \sin(\tfrac{\pi}{2} t)$. It satisfies $\alpha_t^2 + \sigma_t^2 = 1$, so if the data has unit variance, $x_t$ has unit variance at every $t$. Schedules with this property are called variance preserving.</li>
-  <li><strong>Linear β</strong>, the schedule of DDPM. DDPM defines the process step by step, $x_k = \sqrt{1 - \beta_k}\, x_{k-1} + \sqrt{\beta_k}\, \eps_k$, with noise rates $\beta_k$ that grow linearly over $T = 1000$ steps. Composing the steps gives $x_k = \alpha\, x_0 + \sigma\, \eps$ with $\alpha = \prod_{j \le k} \sqrt{1 - \beta_j}$ and $\sigma^2 = 1 - \alpha^2$: again a path of the form above, and variance preserving. In continuous time, $\alpha_t = \exp\!\big(-\tfrac12 \int_0^t \beta(s)\, \d s\big)$.</li>
+  <li><strong>Lineáris</strong>: $\alpha_t = 1 - t$, $\sigma_t = t$. A minta egyenes szakaszon halad $x_0$-ból $\eps$-ba. Ez a rectified flow (Liu és mtsai., 2023) pályája, valamint az optimális transzporton alapuló feltételes pályával felírt flow matchingé (Lipman és mtsai., 2023); ezt használja a Stable Diffusion 3 és a FLUX.</li>
+  <li><strong>Koszinusz</strong>: $\alpha_t = \cos(\tfrac{\pi}{2} t)$, $\sigma_t = \sin(\tfrac{\pi}{2} t)$. Teljesül rá, hogy $\alpha_t^2 + \sigma_t^2 = 1$, ezért ha az adat szórásnégyzete egy, akkor $x_t$ szórásnégyzete is egy minden $t$-re. Az ilyen tulajdonságú ütemezéseket varianciatartónak (variance preserving) nevezik. Egy kis eltolástól eltekintve ez Nichol és Dhariwal (2021) koszinuszütemezése.</li>
+  <li><strong>Lineáris β</strong>: a DDPM ütemezése (Ho és mtsai., 2020). A DDPM a folyamatot lépésenként adja meg, $x_k = \sqrt{1 - \beta_k}\, x_{k-1} + \sqrt{\beta_k}\, \eps_k$, ahol a $\beta_k$ zajráták $T = 1000$ lépés alatt lineárisan nőnek. A lépések összetétele $x_k = \alpha\, x_0 + \sigma\, \eps$, ahol $\alpha = \prod_{j \le k} \sqrt{1 - \beta_j}$ és $\sigma^2 = 1 - \alpha^2$: ez is a fenti alakú pálya, és varianciatartó. Folytonos időben $\alpha_t = \exp\!\big(-\tfrac12 \int_0^t \beta(s)\, \d s\big)$.</li>
 </ul>
 <gd-code snippet="schedules"></gd-code>
 <gd-code snippet="schedule_ddpm"></gd-code>
 
-<h3>Signal-to-noise ratio</h3>
-<p>What the network sees at time $t$ is determined by the signal-to-noise ratio $\mathrm{SNR}(t) = \alpha_t^2 / \sigma_t^2$. If two schedules have the same SNR at times $t$ and $t'$, their noised samples differ only by a constant factor: $x_t / \alpha_t = x_0 + (\sigma_t / \alpha_t)\, \eps$. A schedule therefore fixes two things: the scale of $x_t$, and how the range of noise levels is distributed over $t \in [0, 1]$. The second decides how much training and how many sampling steps each noise level receives.</p>
+<h3>Jel–zaj viszony</h3>
+<p>Azt, hogy a hálózat mit lát a $t$ időpontban, a jel–zaj viszony határozza meg: $\mathrm{SNR}(t) = \alpha_t^2 / \sigma_t^2$. Ha két ütemezés jel–zaj viszonya a $t$, illetve a $t'$ időpontban megegyezik, akkor zajos mintáik csak egy konstans szorzóban térnek el: $x_t / \alpha_t = x_0 + (\sigma_t / \alpha_t)\, \eps$. Az ütemezés tehát két dolgot rögzít: az $x_t$ skáláját, és azt, hogy a zajszintek tartománya hogyan oszlik el a $t \in [0, 1]$ intervallumon. Az utóbbin múlik, hogy az egyes zajszintekre mennyi tanítás és hány mintavételezési lépés jut.</p>
 <gd-demo name="snr"></gd-demo>
-<p class="note">The linear-β schedule ends at $\alpha_1 = e^{-5.025} \approx 0.007$, not at 0: its last state still contains a trace of the data, while sampling starts from pure noise. The mismatch is small but measurable, for example in the mean brightness of generated images (Lin et al., 2024).</p>
+<p class="note">A lineáris β ütemezés végpontja $\alpha_1 = e^{-5.025} \approx 0.007$, nem 0: az utolsó állapot még tartalmaz egy keveset az adatból, a mintavételezés viszont tiszta zajból indul. Ennél az ütemezésnél az eltérés kicsi. A Stable Diffusion 1.x ütemezése $\alpha \approx 0.068$-nál ér véget, és ez már elég ahhoz, hogy a generált képek átlagos fényessége torzuljon (Lin és mtsai., 2024).</p>
