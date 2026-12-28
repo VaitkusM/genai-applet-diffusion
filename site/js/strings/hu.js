@@ -178,9 +178,10 @@ export default {
   'demo.guidance-2d.noisy': 'Az adat megjelenítése a t időpontban',
 
   // [strings: time-embedding, architecture]
+  'demo.architecture.legend.residual': 'reziduális kapcsolat a blokkon belül',
+  'demo.architecture.legend.skip': 'átkötés (skip connection)',
   'demo.architecture.legend.bars': 'Az oszlopok jellemzőtérképek: magasság = felbontás, szélesség = csatornák (az alattuk álló szám).',
-  'demo.architecture.legend.emb': 'megkapja az emb kondicionáló vektort (idő, címke)',
-  'demo.architecture.legend.context': 'keresztfigyelemmel olvassa a szövegtokeneket',
+  'demo.architecture.legend.context': 'szövegtokenek',
   'demo.norm-block.title': 'A rétegnormalizálás és az AdaLN geometriája: háromjellemzős tokenek',
   'demo.norm-block.mean-axis': 'átlag',
   'demo.norm-block.stage': 'Lépés',
@@ -242,7 +243,7 @@ export default {
   'demo.architecture.hint': 'Egy blokk kiválasztásával megjelenik a leírása és a kódja. B a kötegméret (batch size).',
   'demo.architecture.aria': 'A hálózat blokkdiagramja',
   'demo.architecture.legend.main': 'a kép útja',
-  'demo.architecture.legend.cond': 'kondicionálás',
+  'demo.architecture.legend.cond': 'emb kondicionáló vektor (idő, címke)',
   'demo.architecture.params.label': 'Paraméterek száma: {total}',
   'demo.architecture.params.text': 'Paraméterek száma: {total} (képhálózat: {network} + szövegkódoló: {encoder})',
   'demo.architecture.node.output': 'kimenet',

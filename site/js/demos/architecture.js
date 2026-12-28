@@ -69,9 +69,6 @@ const WIDE = 790;    // from this available width on, the wide layouts (with pic
 const ICON = 44;     // width reserved for the picture in a box (wide layout only)
 const ICON_SCALE = 1.7; // pictures are drawn in a 22 x 22 box and enlarged by this factor
 
-/** A small diamond: the mark for "reads the text tokens". */
-const diamond = (x, y) => svg('path', { class: 'arch-mark context', d: `M${x} ${y - 3.4}L${x + 3.4} ${y}L${x} ${y + 3.4}L${x - 3.4} ${y}Z` });
-
 const shape = (dims) => (dims.length ? `(B, ${dims.join(', ')})` : '(B,)');
 const title = (key, vars) => tr(`demo.architecture.node.${key}`, vars);
 
@@ -196,24 +193,20 @@ class Diagram {
 
   /**
    * A feature map drawn as a bar: height shows the resolution, width the number of channels.
-   * Selectable like a block; `label` is the short name written below it, `marks` a string of
-   * conditioning marks ('e': receives emb, 'c': reads the text tokens).
+   * Selectable like a block; `label` is the short name written below it.
    */
-  bar(id, kind, x, y, out, name, label, marks = '') {
+  bar(id, kind, x, y, out, name, label) {
     const [channels, size] = out;
     const w = Math.max(5, 4 + channels / 12), h = { 32: 92, 16: 54, 8: 30 }[size];
     const element = svg('g', { class: `arch-box arch-bar ${kind}`, tabindex: 0, role: 'button', 'aria-pressed': 'false',
       'aria-label': `${name} ${shape(out)}`, 'data-id': id },
-    svg('rect', { class: 'arch-hit', x: x - 14, y: y - h / 2 - 2, width: 28, height: h + 30 }), // a larger target than the thin bar
+    svg('rect', { class: 'arch-hit', x: x - 14, y: y - h / 2 - 2, width: 28, height: h + 34 }), // a larger target than the thin bar
     svg('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 1.5 }),
-    svg('text', { class: 'arch-shape', x, y: y + h / 2 + 11, 'text-anchor': 'middle' }, label),
-    svg('text', { class: 'arch-note', x, y: y + h / 2 + 21, 'text-anchor': 'middle' }, String(channels)),
-    ...[...marks].map((mark, k) => (mark === 'e'
-      ? svg('circle', { class: 'arch-mark emb', cx: x + (k - (marks.length - 1) / 2) * 8, cy: y + h / 2 + 30, r: 2.4 })
-      : diamond(x + (k - (marks.length - 1) / 2) * 8, y + h / 2 + 30))));
+    svg('text', { class: 'arch-shape', x, y: y + h / 2 + 19, 'text-anchor': 'middle' }, label),
+    svg('text', { class: 'arch-note', x, y: y + h / 2 + 29, 'text-anchor': 'middle' }, String(channels)));
     this.nodes.append(element);
     const node = this.place({ id, kind, name, out, inputs: null, element }, x, y, w, h);
-    this.cover(x + 16, y + h / 2 + 36);
+    this.cover(x + 16, y + h / 2 + 34);
     this.blocks.set(id, node);
     return node;
   }
@@ -225,17 +218,21 @@ class Diagram {
     return this.place({ out }, x, y, w, BOX);
   }
 
-  /** An axis-aligned polyline through `points`, by default with an arrow head at its end. */
-  wire(points, { cond = false, head = true } = {}) {
-    const kind = cond ? ' cond' : '';
+  /**
+   * An axis-aligned polyline through `points`, by default with an arrow head at its end.
+   * cond: true for the conditioning vector, 'context' for the text tokens (dashed, coloured);
+   * kind: 'skip' for a skip connection, 'residual' for the bypass inside a block.
+   */
+  wire(points, { cond = false, head = true, kind = '' } = {}) {
+    const cls = `${cond ? ' cond' : ''}${cond === 'context' ? ' context' : ''}${kind ? ` ${kind}` : ''}`;
     const [x1, y1] = points[points.length - 1], [x0, y0] = points[points.length - 2];
     const ux = Math.sign(x1 - x0), uy = Math.sign(y1 - y0);
     const path = points.map((p) => [...p]);
     if (head) path[path.length - 1] = [x1 - ux * (HEAD - 1), y1 - uy * (HEAD - 1)];
-    this.wires.append(svg('path', { class: `arch-wire${kind}`, d: `M${path.map((p) => p.join(' ')).join('L')}` }));
+    this.wires.append(svg('path', { class: `arch-wire${cls}`, d: `M${path.map((p) => p.join(' ')).join('L')}` }));
     if (head) {
-      const bx = x1 - ux * HEAD, by = y1 - uy * HEAD, half = 3;
-      this.wires.append(svg('path', { class: `arch-head${kind}`,
+      const bx = x1 - ux * HEAD, by = y1 - uy * HEAD, half = kind === 'residual' ? 2.2 : 3;
+      this.wires.append(svg('path', { class: `arch-head${cls}`,
         d: `M${x1} ${y1}L${bx - uy * half} ${by + ux * half}L${bx + uy * half} ${by - ux * half}Z` }));
     }
     for (const [x, y] of points) this.cover(x + 4, y + 4);
@@ -248,9 +245,9 @@ class Diagram {
     if (b.inputs === null) b.inputs = [a.out];
   }
 
-  /** A junction of two wires. */
-  dot(x, y, cond = false) {
-    this.wires.append(svg('circle', { class: `arch-head${cond ? ' cond' : ''}`, cx: x, cy: y, r: 2.2 }));
+  /** A junction of two wires. `cond` as in wire(); `kind` likewise. */
+  dot(x, y, cond = false, kind = '') {
+    this.wires.append(svg('circle', { class: `arch-head${cond ? ' cond' : ''}${cond === 'context' ? ' context' : ''}${kind ? ` ${kind}` : ''}`, cx: x, cy: y, r: 2.2 }));
   }
 
   note(x, y, text, anchor = 'start', kind = 'arch-note') {
@@ -334,7 +331,7 @@ function textColumn(d, x, y0, y1, w) {
   const { tokens, dim } = VERIFIED.text;
   const input = d.terminal(x, y0, w, title('tokens'), [tokens], 'tokens');
   const encoder = d.block('text_encoder', 'text_encoder', x, y1, w, title('text_encoder'), [tokens, dim]);
-  d.link(input, encoder, { cond: true });
+  d.link(input, encoder, { cond: 'context' });
   return encoder;
 }
 
@@ -389,8 +386,8 @@ function unet(d, g, encoder) {
   d.link(mid[2], right[right.length - 1], { x: xR });
   for (let k = right.length - 1; k > 0; k--) d.link(right[k], right[k - 1]);
   for (const { from, cat, row: r } of skips) {
-    d.dot(xL, y(r));
-    d.wire([[xL, y(r)], [cat.left, y(r)]]);
+    d.dot(xL, y(r), false, 'skip');
+    d.wire([[xL, y(r)], [cat.left, y(r)]], { kind: 'skip' });
     d.note(xL + 7, y(r) - 5, title('skip'));
     cat.inputs = [cat.inputs[0], from.out];
   }
@@ -406,55 +403,59 @@ function unet(d, g, encoder) {
   // Text tokens: down the middle, into every AttnBlock.
   if (encoder) {
     for (const block of context) {
-      d.dot(xc, block.y, true);
-      d.wire([[xc, block.y], [block.x < xc ? block.right : block.left, block.y]], { cond: true });
+      d.dot(xc, block.y, 'context');
+      d.wire([[xc, block.y], [block.x < xc ? block.right : block.left, block.y]], { cond: 'context' });
     }
-    d.wire([[xc, encoder.bottom], [xc, mid[1].top]], { cond: true });
+    d.wire([[xc, encoder.bottom], [xc, mid[1].top]], { cond: 'context' });
   }
 }
 
 /**
  * The U-Net drawn as a U (wide layout): every feature map is a bar, encoder
  * levels step down to the right, the bottleneck is at the bottom, decoder
- * levels step up to the right, and skip connections run across. The
- * conditioning chain is a row above; marks under the bars show which blocks
- * it reaches.
+ * levels step up to the right. Drawn explicitly: the skip connections, the
+ * residual connection around every ResBlock and AttnBlock, and the two
+ * conditioning inputs as rails with an arrow into every block they reach.
  */
 function unetU(d, hasLabel, text) {
   const U = VERIFIED.unet, T = VERIFIED.text;
-  const X = (column) => 58 + 29 * column, rows = [196, 322, 418, 500]; // centre lines of the three resolutions and of the bottleneck
+  const X = (column) => 58 + 29 * column, rows = [222, 352, 452, 538]; // centre lines of the three resolutions and of the bottleneck
+  const RAIL = { emb: 104, context: 118 }, CORNER = 14.5; // rails; where the wire leaving a level turns
   const names = { res: 'ResBlock', attn: 'AttnBlock' };
-  const bar = (id, kind, column, row, out, name, label) => d.bar(id, kind, X(column), rows[row], out, name, label,
-    kind === 'resblock' ? 'e' : kind === 'attnblock' && text ? 'c' : '');
+  const embTargets = [], contextTargets = [];
+  const bar = (id, kind, column, row, out, name, label) => {
+    const node = d.bar(id, kind, X(column), rows[row], out, name, label);
+    if (kind === 'resblock') embTargets.push(node);
+    if (kind === 'attnblock' && text) contextTargets.push(node);
+    if (kind === 'resblock' || kind === 'attnblock') { // the residual connection: around the block, from its input to its output
+      const l = node.left - 5, r = node.right + 5, below = node.bottom + 6;
+      d.wire([[l, node.y], [l, below], [r, below], [r, node.y]], { kind: 'residual' });
+    }
+    return node;
+  };
   const flow = (a, b) => { d.wire([[a.right, a.y], [b.left, b.y]]); b.inputs = [a.out]; };
-  /** From the right side of `a` over to the next column and down or up into the left side of `b`. */
-  const elbow = (a, b) => { const x = a.x + 14.5; d.wire([[a.right, a.y], [x, a.y], [x, b.y], [b.left, b.y]]); b.inputs = [a.out]; };
+  /** From the right side of `a` over to CORNER and down or up into the left side of `b`. */
+  const elbow = (a, b) => { const x = a.x + CORNER; d.wire([[a.right, a.y], [x, a.y], [x, b.y], [b.left, b.y]]); b.inputs = [a.out]; };
 
-  // ---- conditioning, as a row above the network
+  // ---- conditioning: the chain that computes it, as a row above the network
   const y = 30, time = d.terminal(48, y, 76, 't', [], 't');
   const sinusoidal = d.block('sinusoidal', 'sinusoidal', 188, y, 172, title('sinusoidal'), [VERIFIED.time.features]);
   const mlp = d.block('time_mlp', 'time_mlp', 348, y, 116, 'MLP', [VERIFIED.time.emb]);
   d.wire([[time.right, y], [sinusoidal.left, y]], { cond: true }); sinusoidal.inputs = [[]];
   d.wire([[sinusoidal.right, y], [mlp.left, y]], { cond: true }); mlp.inputs = [sinusoidal.out];
-  let embX = mlp.x;
+  let embX = mlp.x, embTop = mlp.bottom, encoder = null;
   if (hasLabel) {
     const plus = d.plus(432, y), table = d.block('label_emb', 'label_emb', 546, y, 178, title('label_emb'), [VERIFIED.label.dim]);
     const label = d.terminal(700, y, 96, title('label'), [], 'label');
     d.wire([[mlp.right, y], [plus.left, y]], { cond: true });
     d.wire([[label.left, y], [table.right, y]], { cond: true }); table.inputs = [[]];
     d.wire([[table.left, y], [plus.right, y]], { cond: true });
-    embX = plus.x;
+    embX = plus.x; embTop = plus.bottom;
   }
-  d.wire([[embX, y + (hasLabel ? 8 : BOX / 2)], [embX, 74]], { cond: true });
-  d.nodes.append(svg('circle', { class: 'arch-mark emb', cx: embX - 34, cy: 86, r: 2.4 }));
-  d.note(embX - 28, 89.5, embNote());
   if (text) {
     const tokens = d.terminal(500, y, 112, title('tokens'), [T.tokens], 'tokens');
-    const encoder = d.block('text_encoder', 'text_encoder', 670, y, 172, title('text_encoder'), [T.tokens, T.dim]);
-    d.wire([[tokens.right, y], [encoder.left, y]], { cond: true }); encoder.inputs = [tokens.out];
-    d.wire([[encoder.x, encoder.bottom], [encoder.x, 74]], { cond: true });
-    d.nodes.append(diamond(encoder.x - 44, 86));
-    d.note(encoder.x - 38, 89.5, shape(encoder.out));
+    encoder = d.block('text_encoder', 'text_encoder', 670, y, 172, title('text_encoder'), [T.tokens, T.dim]);
+    d.wire([[tokens.right, y], [encoder.left, y]], { cond: 'context' }); encoder.inputs = [tokens.out];
   }
 
   // ---- the network: columns in forward order
@@ -485,7 +486,11 @@ function unetU(d, hasLabel, text) {
     const cat = bar(`up${i}.concat`, 'concat', column++, i, level.cat, title('concat'), 'cat');
     if (k === 0) elbow(last, cat); else flow(last, cat);
     cat.inputs = [last.out, skip.out];
-    d.wire([[skip.x, skip.top], [skip.x, skip.top - 12], [cat.x, skip.top - 12], [cat.x, cat.top]]); // the skip connection
+    // The skip connection: branches off the output of the encoder level and enters the concatenation from above.
+    const x = skip.x + CORNER, over = skip.top - 14;
+    d.dot(x, skip.y, false, 'skip');
+    d.wire([[x, skip.y], [x, over], [cat.x, over], [cat.x, cat.top]], { kind: 'skip' });
+    d.note((x + cat.x) / 2, over - 5, title('skip'), 'middle');
     last = cat;
     for (const part of ['res', 'attn']) {
       if (!level[part]) continue;
@@ -501,19 +506,22 @@ function unetU(d, hasLabel, text) {
   flow(last, norm);
   const conv = bar('conv_out', 'conv_out', column++, 0, U.conv_out, 'conv_out', 'conv');
   flow(norm, conv);
-  d.note(skips[0].x + 40, skips[0].top - 16, title('skip'));
 
-  // ---- what the pictures mean
+  // ---- conditioning: a rail for each input, with an arrow down into every block it reaches
+  const rail = (targets, fromX, fromY, level, cond, note) => {
+    const xs = targets.map((node) => node.x);
+    d.wire([[fromX, fromY], [fromX, level]], { cond, head: false });
+    d.wire([[Math.min(fromX, ...xs), level], [Math.max(fromX, ...xs), level]], { cond, head: false });
+    for (const node of targets) { d.dot(node.x, level, cond); d.wire([[node.x, level], [node.x, node.top]], { cond }); }
+    d.note(fromX + 6, (fromY + level) / 2 + 3.5, note);
+  };
+  rail(embTargets, embX, embTop, RAIL.emb, true, embNote());
+  if (encoder) rail(contextTargets, encoder.x, encoder.bottom, RAIL.context, 'context', shape(encoder.out));
+
   U.down.forEach((level, i) => d.note(6, rows[i] + 3.5, `${level.res[1]}×${level.res[2]}`));
   d.note(6, rows[3] + 3.5, `${U.mid[1]}×${U.mid[2]}`);
-  d.note(6, 570, tr('demo.architecture.legend.bars'));
-  d.nodes.append(svg('circle', { class: 'arch-mark emb', cx: 10, cy: 586.5, r: 2.4 }));
-  d.note(18, 590, tr('demo.architecture.legend.emb'));
-  if (text) {
-    d.nodes.append(diamond(10, 602.5));
-    d.note(18, 606, tr('demo.architecture.legend.context'));
-  }
-  d.cover(X(column) + 6, text ? 612 : 596);
+  d.note(6, rows[3] + 62, tr('demo.architecture.legend.bars'));
+  d.cover(X(column) + 6, rows[3] + 68);
 }
 
 /**
@@ -536,9 +544,9 @@ function dit(d, g, text) {
   if (text) {
     const encoder = textColumn(d, g.xb, chain[0].y, chain[1].y, bw);
     const projection = d.block('text_proj', 'text_proj', g.xb, tokens.y, bw, title('text_proj'), D.text_proj);
-    d.link(encoder, projection, { cond: true });
+    d.link(encoder, projection, { cond: 'context' });
     joint = d.block('joint', 'joint', xm, y, g.xb - g.xa + bw, title('concat'), D.joint, [D.tokens, D.text_proj]);
-    d.wire([[g.xb, projection.bottom], [g.xb, joint.top]], { cond: true });
+    d.wire([[g.xb, projection.bottom], [g.xb, joint.top]], { cond: 'context' });
   }
   for (let k = 1; k < chain.length; k++) d.link(chain[k - 1], chain[k]);
   if (joint) { d.wire([[xi, tokens.bottom], [xi, joint.top]]); add(joint); }
@@ -548,13 +556,17 @@ function dit(d, g, text) {
   y += 16;
   const attention = add(d.block('self_attn', 'self_attn', xm, y, bw, title('self_attn'), sequence));
   const mlp = add(d.block('mlp', 'mlp', xm, y, bw, 'MLP', sequence));
+  for (const half of [attention, mlp]) { // the residual connection around each half
+    const x = xm + bw / 2 + 8;
+    d.wire([[xm, half.top - 5], [x, half.top - 5], [x, half.bottom + 5], [xm, half.bottom + 5]], { kind: 'residual' });
+  }
   y += 6;
   const name = 'DiTBlock';
   const frame = svg('g', { class: 'arch-box arch-frame', tabindex: 0, role: 'button', 'aria-pressed': 'false', 'aria-label': name, 'data-id': 'ditblock' },
-    svg('rect', { x: xm - bw / 2 - 8, y: frameTop, width: bw + 16, height: mlp.bottom + 8 - frameTop, rx: 4 }),
+    svg('rect', { x: xm - bw / 2 - 8, y: frameTop, width: bw + 24, height: mlp.bottom + 8 - frameTop, rx: 4 }),
     svg('text', { class: 'arch-title', x: xm - bw / 2, y: frameTop + 14 }, name));
   d.nodes.insertBefore(frame, attention.element);
-  d.note(xm + bw / 2 + 14, (frameTop + mlp.bottom + 8) / 2 + 4, `× ${D.depth}`, 'start', 'arch-title');
+  d.note(xm + bw / 2 + 22, (frameTop + mlp.bottom + 8) / 2 + 4, `× ${D.depth}`, 'start', 'arch-title');
   d.blocks.set('ditblock', { id: 'ditblock', kind: 'ditblock', name, out: sequence, inputs: [sequence], element: frame });
 
   if (text) add(d.block('slice', 'slice', xm, y, bw, title('slice'), D.tokens));
@@ -678,14 +690,24 @@ export default {
       parameters.textContent = tr(`demo.architecture.params.${state.cond}`,
         { total: number(p.total), network: number(p.network ?? 0), encoder: number(p.encoder ?? 0) });
       whole.setAttribute('aria-pressed', String(state.selected === 'whole'));
+      legendEntries();
       describe();
     }
 
     const whole = button(tr('demo.architecture.whole'), () => choose('whole'));
     whole.classList.add('arch-whole');
     const change = (key) => (value) => { state[key] = value; state.selected = null; render(); };
-    const sample = (cond) => svg('svg', { class: 'arch-svg arch-sample', width: 26, height: 8, viewBox: '0 0 26 8', 'aria-hidden': 'true' },
-      svg('path', { class: `arch-wire${cond ? ' cond' : ''}`, d: 'M0 4H26' }));
+    const sample = (cls) => svg('svg', { class: 'arch-svg arch-sample', width: 26, height: 8, viewBox: '0 0 26 8', 'aria-hidden': 'true' },
+      svg('path', { class: `arch-wire ${cls}`, d: 'M0 4H26' }));
+    const legendRow = el('div', { class: 'legend' });
+    /** The kinds of line that occur in the current drawing. */
+    function legendEntries() {
+      const text = state.cond === 'text', unet = state.arch === 'unet';
+      legendRow.replaceChildren(...[
+        ['', 'main', true], ['cond', 'cond', true], ['cond context', 'context', text],
+        ['skip', 'skip', unet], ['residual', 'residual', state.arch === 'dit' || state.wide],
+      ].filter(([, , shown]) => shown).map(([cls, key]) => el('span', {}, sample(cls), tr(`demo.architecture.legend.${key}`))));
+    }
 
     body.append(
       controls(
@@ -695,9 +717,7 @@ export default {
           options: ['label', 'text'].map((k) => [k, tr(`demo.architecture.cond.${k}`)]), onChange: change('cond') }),
         whole),
       holder,
-      el('div', { class: 'legend' },
-        el('span', {}, sample(false), tr('demo.architecture.legend.main')),
-        el('span', {}, sample(true), tr('demo.architecture.legend.cond'))),
+      legendRow,
       parameters,
       detail);
 

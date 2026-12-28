@@ -178,9 +178,10 @@ export default {
   'demo.guidance-2d.noisy': 'Show the data at time t',
 
   // [strings: time-embedding, architecture]
+  'demo.architecture.legend.residual': 'residual connection inside a block',
+  'demo.architecture.legend.skip': 'skip connection',
   'demo.architecture.legend.bars': 'Bars are feature maps: height = resolution, width = channels (the number below).',
-  'demo.architecture.legend.emb': 'receives the conditioning vector emb (time, label)',
-  'demo.architecture.legend.context': 'reads the text tokens by cross-attention',
+  'demo.architecture.legend.context': 'text tokens',
   'demo.norm-block.title': 'Layer normalisation and AdaLN as geometry: tokens with three features',
   'demo.norm-block.mean-axis': 'mean',
   'demo.norm-block.stage': 'Stage',
@@ -242,7 +243,7 @@ export default {
   'demo.architecture.hint': 'Select a block to see what it does and its code. B is the batch size.',
   'demo.architecture.aria': 'Block diagram of the network',
   'demo.architecture.legend.main': 'image path',
-  'demo.architecture.legend.cond': 'conditioning',
+  'demo.architecture.legend.cond': 'conditioning vector emb (time, label)',
   'demo.architecture.params.label': 'Parameters: {total}',
   'demo.architecture.params.text': 'Parameters: {total} (image network {network} + text encoder {encoder})',
   'demo.architecture.node.output': 'output',

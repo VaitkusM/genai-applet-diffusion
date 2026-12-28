@@ -283,8 +283,15 @@ body.embed .demo { border: none; border-radius: 0; }
 .arch-svg text { font-family: var(--sans); font-size: 11px; fill: var(--ink); }
 .arch-svg text.arch-shape, .arch-svg text.arch-note { font-size: 10px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .arch-wire { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
-.arch-wire.cond { stroke-dasharray: 4 3; }
+.arch-wire.cond { stroke: var(--c2); stroke-dasharray: 4 3; }            /* the conditioning vector */
+.arch-wire.cond.context { stroke: var(--accent); }                        /* the text tokens */
+.arch-wire.skip { stroke: var(--c3); stroke-width: 2; }                   /* skip connections */
+.arch-wire.residual { stroke: var(--ink-2); stroke-width: 1.1; }            /* the bypass inside a block */
 .arch-head { fill: var(--ink-2); stroke: none; }
+.arch-head.cond { fill: var(--c2); }
+.arch-head.cond.context { fill: var(--accent); }
+.arch-head.skip { fill: var(--c3); }
+.arch-head.residual { fill: var(--ink-2); }
 .arch-plus circle { fill: var(--bg); stroke: var(--ink-2); stroke-width: 1.2; }
 .arch-plus path { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
 .arch-terminal rect { fill: var(--bg); stroke: var(--rule); stroke-width: 1; }
@@ -343,5 +350,3 @@ details.code-details > summary:hover { color: var(--ink); }
 .arch-bar.attnblock rect:not(.arch-hit) { fill: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
 .arch-bar.pool rect:not(.arch-hit), .arch-bar.upsample rect:not(.arch-hit), .arch-bar.concat rect:not(.arch-hit), .arch-bar.input rect:not(.arch-hit) { fill: var(--bg); }
 .arch-bar[aria-pressed="true"] text.arch-shape { fill: var(--ink); font-weight: 650; }
-.arch-mark.emb { fill: var(--ink-2); }
-.arch-mark.context { fill: var(--accent); }
