@@ -8,20 +8,20 @@ Coloured MNIST, 32×32 RGB, generated on the fly by `diffusion/data.py`: an MNIS
 
 ## Training
 
-Identical for all models (`diffusion/train.py`): Adam, learning rate 3e-4, batch 128, uniform time sampling, condition dropped with probability 0.1, EMA with decay 0.999 (the exported weights are the EMA). One seed (0). Times are for an Apple M4 (MPS).
+The same for all models (`diffusion/train.py`), except the linear learning-rate warm-up of `dit_label`: Adam, learning rate 3e-4, batch 128, uniform time sampling, condition dropped with probability 0.1, EMA with decay 0.999 (the exported weights are the EMA). One seed (0). Times are for an Apple M4 (MPS).
 
 | Model | Architecture | Condition | Schedule / prediction | Parameters | Steps | Time |
 |---|---|---|---|---|---|---|
 | `unet_label` | U-Net | label | linear / `v` | 2.03 M | 20 000 | 72 min |
 | `unet_label_vp` | U-Net | label | cosine / `eps` | 2.03 M | 20 000 | 68 min |
-| `dit_label` | DiT, patch 4 | label | linear / `v` | 1.87 M | 40 000 | 54 min |
+| `dit_label` | DiT, patch 4 | label | linear / `v` | 1.87 M | 150 000, warm-up 2 000 | 296 min (machine in use; about 185 min at the unloaded step time) |
 | `unet_text` | U-Net + text encoder | caption, cross-attention | linear / `v` | 2.67 M | 20 000 | 84 min |
 | `dit_text` | DiT + text encoder | caption, joint attention | linear / `v` | 2.29 M | 40 000 | 70 min |
 | `unet_sketch` | U-Net, 4 input channels | sketch, concatenated | linear / `v` | 2.02 M | 20 000 | 76 min |
 
 The text encoder (0.4 M parameters, included in the counts) is trained jointly with its network. Architecture sizes are in `diffusion/configs.py`.
 
-Retrain everything with `scripts/train_all.sh` (about seven hours), then `uv run python -m tools.export_models`.
+Retrain everything with `scripts/train_all.sh` (about ten hours), then `uv run python -m tools.export_models`.
 
 A run can be paused and continued: `touch runs/<name>/PAUSE` (or Ctrl-C) saves `runs/<name>/checkpoint.pt` and stops after the current step; the same command with `--resume` continues. A checkpoint is also written every 1000 steps.
 
@@ -35,7 +35,8 @@ Samples are generated with 30 DDIM steps (`eta = 0`) and judged by a small CNN d
 |---|---|---|---|
 | `unet_label` | 0.900 | 0.992 | 1.000 |
 | `unet_label_vp` | 0.844 | 0.974 | 0.996 |
-| `dit_label` | 0.718 | 0.974 | 0.990 |
+| `dit_label` | 0.902 | 0.994 | 1.000 |
+| `dit_label` after 40 000 steps, no warm-up (not shipped) | 0.718 | 0.974 | 0.990 |
 
 ### Text models (400 prompts per row)
 
@@ -67,7 +68,8 @@ IoU is the overlap between the generated stroke and the given sketch (1.000 for 
 
 - **Guidance.** Every model follows its condition better with guidance; for the U-Nets `w = 2`–`3` is enough to reach the ceiling of the classifier.
 - **Composition.** `unet_text` renders held-out digit–colour pairs as well as seen ones.
-- **The DiTs are weaker.** Colours are correct, digit shapes often are not, most clearly for `dit_text`. With 4×4 patches a 32×32 image is 64 tokens and a stroke is one or two pixels wide inside a patch; the DiTs were also not tuned. This is a property of these small models, not a general statement about the architecture. The page says so where the two are compared.
+- **The DiT needs far more training than the U-Net.** After 40 000 steps `dit_label` was clearly behind `unet_label` and its loss was still falling; after 150 000 steps (with a 2 000-step warm-up, so two things changed at once) it matches the U-Net. The U-Net's loss is flat after about 5 000 steps.
+- **`dit_text` is still the 40 000-step model** and is weak for the same reason, as far as we can tell: colours are correct, digit shapes often are not. A longer run has not been done. The page states its measured accuracy where the two text models are compared.
 - **`eps`-prediction and the start time.** `unet_label_vp` was first sampled from `t = 0.99` and scored 0.690 / 0.852 / 0.898. Recovering `x_0` from `eps` divides by `alpha_t` (0.016 at `t = 0.99` for the cosine schedule), which amplifies the error of the first steps. From `t = 0.98` the same weights give the numbers above; `T_START` in `diffusion/samplers.py` is set accordingly.
 - **Limits.** One training run per model, no confidence intervals: differences of a few percent are within what another seed could change. The metrics measure whether the condition is followed, not sample quality or diversity; no FID was computed.
 
