@@ -8,7 +8,7 @@ Coloured MNIST, 32×32 RGB, generated on the fly by `diffusion/data.py`: an MNIS
 
 ## Training
 
-The same for all models (`diffusion/train.py`), except the linear learning-rate warm-up of `dit_label`: Adam, learning rate 3e-4, batch 128, uniform time sampling, condition dropped with probability 0.1, EMA with decay 0.999 (the exported weights are the EMA). One seed (0). Times are for an Apple M4 (MPS).
+The same for all models (`diffusion/train.py`), except where the table says otherwise: Adam, learning rate 3e-4, batch 128, uniform time sampling, condition dropped with probability 0.1, EMA with decay 0.999 (the exported weights are the EMA). One seed (0). Times are for an Apple M4 (MPS).
 
 | Model | Architecture | Condition | Schedule / prediction | Parameters | Steps | Time |
 |---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ The same for all models (`diffusion/train.py`), except the linear learning-rate 
 | `unet_label_vp` | U-Net | label | cosine / `eps` | 2.03 M | 20 000 | 68 min |
 | `dit_label` | DiT, patch 4 | label | linear / `v` | 1.87 M | 150 000, warm-up 2 000 | 296 min (machine in use; about 185 min at the unloaded step time) |
 | `unet_text` | U-Net + text encoder | caption, cross-attention | linear / `v` | 2.67 M | 20 000 | 84 min |
-| `dit_text` | DiT + text encoder | caption, joint attention | linear / `v` | 2.29 M | 40 000 | 70 min |
+| `dit_text` | DiT + text encoder | caption, joint attention | linear / `v` | 2.29 M | 40 000, warm-up 2 000, learning rate 1e-3, logit-normal time sampling | 84 min |
 | `unet_sketch` | U-Net, 4 input channels | sketch, concatenated | linear / `v` | 2.02 M | 20 000 | 76 min |
 
 The text encoder (0.4 M parameters, included in the counts) is trained jointly with its network. Architecture sizes are in `diffusion/configs.py`.
@@ -48,10 +48,16 @@ Samples are generated with 30 DDIM steps (`eta = 0`) and judged by a small CNN d
 | `unet_text` | held out | 1 | 0.928 | 0.980 | 1.000 |
 | | | 3 | 1.000 | 1.000 | 1.000 |
 | | | 5 | 1.000 | 1.000 | 1.000 |
-| `dit_text` | seen in training | 1 | 0.385 | 0.990 | 1.000 |
+| `dit_text` | seen in training | 1 | 0.902 | 0.988 | 1.000 |
+| | | 3 | 0.998 | 1.000 | 1.000 |
+| | | 5 | 1.000 | 1.000 | 1.000 |
+| `dit_text` | held out | 1 | 0.892 | 0.988 | 0.998 |
+| | | 3 | 0.998 | 1.000 | 1.000 |
+| | | 5 | 1.000 | 1.000 | 1.000 |
+| `dit_text`, first version (not shipped) | seen in training | 1 | 0.385 | 0.990 | 1.000 |
 | | | 3 | 0.805 | 1.000 | 1.000 |
 | | | 5 | 0.855 | 1.000 | 1.000 |
-| `dit_text` | held out | 1 | 0.460 | 0.988 | 1.000 |
+| `dit_text`, first version (not shipped) | held out | 1 | 0.460 | 0.988 | 1.000 |
 | | | 3 | 0.860 | 1.000 | 1.000 |
 | | | 5 | 0.925 | 1.000 | 1.000 |
 
@@ -67,9 +73,9 @@ IoU is the overlap between the generated stroke and the given sketch (1.000 for 
 ## What the numbers say, and what they do not
 
 - **Guidance.** Every model follows its condition better with guidance; for the U-Nets `w = 2`–`3` is enough to reach the ceiling of the classifier.
-- **Composition.** `unet_text` renders held-out digit–colour pairs as well as seen ones.
+- **Composition.** Both text models render held-out digit–colour pairs as well as seen ones.
 - **The DiT needs far more training than the U-Net.** After 40 000 steps `dit_label` was clearly behind `unet_label` and its loss was still falling; after 150 000 steps (with a 2 000-step warm-up, so two things changed at once) it matches the U-Net. The U-Net's loss is flat after about 5 000 steps.
-- **`dit_text` is still the 40 000-step model** and is weak for the same reason, as far as we can tell: colours are correct, digit shapes often are not. A longer run has not been done. The page states its measured accuracy where the two text models are compared.
+- **Learning rate and time sampling matter more for the DiT than the step count.** The first `dit_text` (40 000 steps with the common settings: learning rate 3e-4, uniform time, no warm-up) drew the right colours but often the wrong digit. The shipped one has the same 40 000 steps with learning rate 1e-3, a 2 000-step warm-up and logit-normal time sampling (`--lr 1e-3 --warmup 2000 --time-sampling logit_normal`), and matches `unet_text` from `w = 3`. In a 10 000-step test on `dit_label` (digit accuracy at `w = 2`): 0.22 with the common settings, 0.69 with learning rate 1e-3, 0.94 with learning rate 1e-3 and logit-normal time sampling. One seed each; the three changes were not separated on `dit_text`, and `dit_label` was not retrained with these settings.
 - **`eps`-prediction and the start time.** `unet_label_vp` was first sampled from `t = 0.99` and scored 0.690 / 0.852 / 0.898. Recovering `x_0` from `eps` divides by `alpha_t` (0.016 at `t = 0.99` for the cosine schedule), which amplifies the error of the first steps. From `t = 0.98` the same weights give the numbers above; `T_START` in `diffusion/samplers.py` is set accordingly.
 - **Limits.** One training run per model, no confidence intervals: differences of a few percent are within what another seed could change. The metrics measure whether the condition is followed, not sample quality or diversity; no FID was computed.
 

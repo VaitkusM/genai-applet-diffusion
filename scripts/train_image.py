@@ -37,6 +37,7 @@ def main():
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--time-sampling", default="uniform", choices=["uniform", "logit_normal"])
     parser.add_argument("--warmup", type=int, default=0, help="steps over which the learning rate rises linearly from 0")
     parser.add_argument("--save-every", type=int, default=1000, help="steps between checkpoints")
     parser.add_argument("--resume", action="store_true", help="continue from runs/<name>/checkpoint.pt")
@@ -92,7 +93,7 @@ def main():
             stop.append(True)
         return paused
 
-    ema_model = train(model, batches, schedule, pred_type, args.steps, null=null,
+    ema_model = train(model, batches, schedule, pred_type, args.steps, null=null, time_sampling=args.time_sampling,
                       opt=opt, ema=ema, first_step=first_step, after_step=after_step)
     pause.unlink(missing_ok=True)
     if stop:
