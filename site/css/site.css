@@ -336,3 +336,12 @@ details.code-details > summary:hover { color: var(--ink); }
 .conv-detail .grid3:nth-of-type(3) { grid-column: 3; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; font-variant-numeric: tabular-nums; }
 .grid3 span { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--rule); border-radius: 2px; color: var(--ink); font-size: 0.66rem; }
+
+/* the U-Net drawn as a U: feature maps as bars (demos/architecture.js: unetU) */
+.arch-bar rect.arch-hit { fill: transparent; stroke: none; }
+.arch-bar:hover rect.arch-hit, .arch-bar[aria-pressed="true"] rect.arch-hit, .arch-bar:focus-visible rect.arch-hit { stroke: none; }
+.arch-bar.attnblock rect:not(.arch-hit) { fill: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
+.arch-bar.pool rect:not(.arch-hit), .arch-bar.upsample rect:not(.arch-hit), .arch-bar.concat rect:not(.arch-hit), .arch-bar.input rect:not(.arch-hit) { fill: var(--bg); }
+.arch-bar[aria-pressed="true"] text.arch-shape { fill: var(--ink); font-weight: 650; }
+.arch-mark.emb { fill: var(--ink-2); }
+.arch-mark.context { fill: var(--accent); }

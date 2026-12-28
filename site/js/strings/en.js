@@ -178,6 +178,9 @@ export default {
   'demo.guidance-2d.noisy': 'Show the data at time t',
 
   // [strings: time-embedding, architecture]
+  'demo.architecture.legend.bars': 'Bars are feature maps: height = resolution, width = channels (the number below).',
+  'demo.architecture.legend.emb': 'receives the conditioning vector emb (time, label)',
+  'demo.architecture.legend.context': 'reads the text tokens by cross-attention',
   'demo.norm-block.title': 'Layer normalisation and AdaLN as geometry: tokens with three features',
   'demo.norm-block.mean-axis': 'mean',
   'demo.norm-block.stage': 'Stage',

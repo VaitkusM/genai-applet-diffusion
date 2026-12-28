@@ -178,6 +178,9 @@ export default {
   'demo.guidance-2d.noisy': 'Az adat megjelenítése a t időpontban',
 
   // [strings: time-embedding, architecture]
+  'demo.architecture.legend.bars': 'Az oszlopok jellemzőtérképek: magasság = felbontás, szélesség = csatornák (az alattuk álló szám).',
+  'demo.architecture.legend.emb': 'megkapja az emb kondicionáló vektort (idő, címke)',
+  'demo.architecture.legend.context': 'keresztfigyelemmel olvassa a szövegtokeneket',
   'demo.norm-block.title': 'A rétegnormalizálás és az AdaLN geometriája: háromjellemzős tokenek',
   'demo.norm-block.mean-axis': 'átlag',
   'demo.norm-block.stage': 'Lépés',

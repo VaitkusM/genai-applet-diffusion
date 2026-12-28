@@ -65,9 +65,12 @@ const SNIPPETS = {
 let BOX = 30;        // height of a box; set by build(): larger in the wide layout, which has pictures
 let PITCH = 42;      // distance between rows; set by build()
 const HEAD = 6;      // length of an arrow head
-const WIDE = 770;    // from this available width on, the conditioning is drawn beside the network
+const WIDE = 790;    // from this available width on, the wide layouts (with pictures; the U-Net as a U) are used
 const ICON = 44;     // width reserved for the picture in a box (wide layout only)
 const ICON_SCALE = 1.7; // pictures are drawn in a 22 x 22 box and enlarged by this factor
+
+/** A small diamond: the mark for "reads the text tokens". */
+const diamond = (x, y) => svg('path', { class: 'arch-mark context', d: `M${x} ${y - 3.4}L${x + 3.4} ${y}L${x} ${y + 3.4}L${x - 3.4} ${y}Z` });
 
 const shape = (dims) => (dims.length ? `(B, ${dims.join(', ')})` : '(B,)');
 const title = (key, vars) => tr(`demo.architecture.node.${key}`, vars);
@@ -187,6 +190,30 @@ class Diagram {
     svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: 4 }), ...this.texts(x, y, w, kind, name, out));
     this.nodes.append(element);
     const node = this.place({ id, kind, name, out, inputs, element }, x, y, w, BOX);
+    this.blocks.set(id, node);
+    return node;
+  }
+
+  /**
+   * A feature map drawn as a bar: height shows the resolution, width the number of channels.
+   * Selectable like a block; `label` is the short name written below it, `marks` a string of
+   * conditioning marks ('e': receives emb, 'c': reads the text tokens).
+   */
+  bar(id, kind, x, y, out, name, label, marks = '') {
+    const [channels, size] = out;
+    const w = Math.max(5, 4 + channels / 12), h = { 32: 92, 16: 54, 8: 30 }[size];
+    const element = svg('g', { class: `arch-box arch-bar ${kind}`, tabindex: 0, role: 'button', 'aria-pressed': 'false',
+      'aria-label': `${name} ${shape(out)}`, 'data-id': id },
+    svg('rect', { class: 'arch-hit', x: x - 14, y: y - h / 2 - 2, width: 28, height: h + 30 }), // a larger target than the thin bar
+    svg('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 1.5 }),
+    svg('text', { class: 'arch-shape', x, y: y + h / 2 + 11, 'text-anchor': 'middle' }, label),
+    svg('text', { class: 'arch-note', x, y: y + h / 2 + 21, 'text-anchor': 'middle' }, String(channels)),
+    ...[...marks].map((mark, k) => (mark === 'e'
+      ? svg('circle', { class: 'arch-mark emb', cx: x + (k - (marks.length - 1) / 2) * 8, cy: y + h / 2 + 30, r: 2.4 })
+      : diamond(x + (k - (marks.length - 1) / 2) * 8, y + h / 2 + 30))));
+    this.nodes.append(element);
+    const node = this.place({ id, kind, name, out, inputs: null, element }, x, y, w, h);
+    this.cover(x + 16, y + h / 2 + 36);
     this.blocks.set(id, node);
     return node;
   }
@@ -387,6 +414,109 @@ function unet(d, g, encoder) {
 }
 
 /**
+ * The U-Net drawn as a U (wide layout): every feature map is a bar, encoder
+ * levels step down to the right, the bottleneck is at the bottom, decoder
+ * levels step up to the right, and skip connections run across. The
+ * conditioning chain is a row above; marks under the bars show which blocks
+ * it reaches.
+ */
+function unetU(d, hasLabel, text) {
+  const U = VERIFIED.unet, T = VERIFIED.text;
+  const X = (column) => 58 + 29 * column, rows = [196, 322, 418, 500]; // centre lines of the three resolutions and of the bottleneck
+  const names = { res: 'ResBlock', attn: 'AttnBlock' };
+  const bar = (id, kind, column, row, out, name, label) => d.bar(id, kind, X(column), rows[row], out, name, label,
+    kind === 'resblock' ? 'e' : kind === 'attnblock' && text ? 'c' : '');
+  const flow = (a, b) => { d.wire([[a.right, a.y], [b.left, b.y]]); b.inputs = [a.out]; };
+  /** From the right side of `a` over to the next column and down or up into the left side of `b`. */
+  const elbow = (a, b) => { const x = a.x + 14.5; d.wire([[a.right, a.y], [x, a.y], [x, b.y], [b.left, b.y]]); b.inputs = [a.out]; };
+
+  // ---- conditioning, as a row above the network
+  const y = 30, time = d.terminal(48, y, 76, 't', [], 't');
+  const sinusoidal = d.block('sinusoidal', 'sinusoidal', 188, y, 172, title('sinusoidal'), [VERIFIED.time.features]);
+  const mlp = d.block('time_mlp', 'time_mlp', 348, y, 116, 'MLP', [VERIFIED.time.emb]);
+  d.wire([[time.right, y], [sinusoidal.left, y]], { cond: true }); sinusoidal.inputs = [[]];
+  d.wire([[sinusoidal.right, y], [mlp.left, y]], { cond: true }); mlp.inputs = [sinusoidal.out];
+  let embX = mlp.x;
+  if (hasLabel) {
+    const plus = d.plus(432, y), table = d.block('label_emb', 'label_emb', 546, y, 178, title('label_emb'), [VERIFIED.label.dim]);
+    const label = d.terminal(700, y, 96, title('label'), [], 'label');
+    d.wire([[mlp.right, y], [plus.left, y]], { cond: true });
+    d.wire([[label.left, y], [table.right, y]], { cond: true }); table.inputs = [[]];
+    d.wire([[table.left, y], [plus.right, y]], { cond: true });
+    embX = plus.x;
+  }
+  d.wire([[embX, y + (hasLabel ? 8 : BOX / 2)], [embX, 74]], { cond: true });
+  d.nodes.append(svg('circle', { class: 'arch-mark emb', cx: embX - 34, cy: 86, r: 2.4 }));
+  d.note(embX - 28, 89.5, embNote());
+  if (text) {
+    const tokens = d.terminal(500, y, 112, title('tokens'), [T.tokens], 'tokens');
+    const encoder = d.block('text_encoder', 'text_encoder', 670, y, 172, title('text_encoder'), [T.tokens, T.dim]);
+    d.wire([[tokens.right, y], [encoder.left, y]], { cond: true }); encoder.inputs = [tokens.out];
+    d.wire([[encoder.x, encoder.bottom], [encoder.x, 74]], { cond: true });
+    d.nodes.append(diamond(encoder.x - 44, 86));
+    d.note(encoder.x - 38, 89.5, shape(encoder.out));
+  }
+
+  // ---- the network: columns in forward order
+  let column = 0;
+  const input = d.bar('input', 'input', X(column++), rows[0], VERIFIED.image, 'xₜ', 'xₜ');
+  d.blocks.delete('input'); input.element.classList.remove('arch-box'); input.element.removeAttribute('tabindex'); input.element.removeAttribute('role');
+  let last = bar('conv_in', 'conv_in', column++, 0, U.conv_in, 'conv_in', 'conv');
+  flow(input, last);
+  const skips = [];
+  U.down.forEach((level, i) => {
+    if (i > 0) {
+      const pool = bar(`down${i}.pool`, 'pool', column++, i, level.pool, title('pool'), 'pool');
+      elbow(last, pool); last = pool;
+    }
+    for (const part of ['res', 'attn']) {
+      if (!level[part]) continue;
+      const node = bar(`down${i}.${part}`, `${part}block`, column++, i, level[part], names[part], part === 'res' ? 'Res' : 'Attn');
+      flow(last, node); last = node;
+    }
+    skips.push(last);
+  });
+  const mid = [['mid.res1', 'resblock', 'ResBlock', 'Res'], ['mid.attn', 'attnblock', 'AttnBlock', 'Attn'], ['mid.res2', 'resblock', 'ResBlock', 'Res']]
+    .map(([id, kind, name, label]) => bar(id, kind, column++, 3, U.mid, name, label));
+  elbow(last, mid[0]); flow(mid[0], mid[1]); flow(mid[1], mid[2]);
+  last = mid[2];
+  U.up.forEach((level, k) => {
+    const i = U.down.length - 1 - k, skip = skips[i]; // the encoder level with the same resolution
+    const cat = bar(`up${i}.concat`, 'concat', column++, i, level.cat, title('concat'), 'cat');
+    if (k === 0) elbow(last, cat); else flow(last, cat);
+    cat.inputs = [last.out, skip.out];
+    d.wire([[skip.x, skip.top], [skip.x, skip.top - 12], [cat.x, skip.top - 12], [cat.x, cat.top]]); // the skip connection
+    last = cat;
+    for (const part of ['res', 'attn']) {
+      if (!level[part]) continue;
+      const node = bar(`up${i}.${part}`, `${part}block`, column++, i, level[part], names[part], part === 'res' ? 'Res' : 'Attn');
+      flow(last, node); last = node;
+    }
+    if (level.upsample) {
+      const up = bar(`up${i}.upsample`, 'upsample', column++, i - 1, level.upsample, title('upsample'), 'up');
+      elbow(last, up); last = up;
+    }
+  });
+  const norm = bar('norm_out', 'norm_out', column++, 0, U.norm_out, 'GroupNorm, SiLU', 'norm');
+  flow(last, norm);
+  const conv = bar('conv_out', 'conv_out', column++, 0, U.conv_out, 'conv_out', 'conv');
+  flow(norm, conv);
+  d.note(skips[0].x + 40, skips[0].top - 16, title('skip'));
+
+  // ---- what the pictures mean
+  U.down.forEach((level, i) => d.note(6, rows[i] + 3.5, `${level.res[1]}×${level.res[2]}`));
+  d.note(6, rows[3] + 3.5, `${U.mid[1]}×${U.mid[2]}`);
+  d.note(6, 570, tr('demo.architecture.legend.bars'));
+  d.nodes.append(svg('circle', { class: 'arch-mark emb', cx: 10, cy: 586.5, r: 2.4 }));
+  d.note(18, 590, tr('demo.architecture.legend.emb'));
+  if (text) {
+    d.nodes.append(diamond(10, 602.5));
+    d.note(18, 606, tr('demo.architecture.legend.context'));
+  }
+  d.cover(X(column) + 6, text ? 612 : 596);
+}
+
+/**
  * The DiT as a column at g.xm. With text conditioning the image tokens come
  * down the column at g.xa and the text tokens down the column at g.xb before
  * the two sequences are joined. g: { xm, xa, xb, bw, top, busX, busTop }.
@@ -446,17 +576,13 @@ function build(arch, cond, wide) {
   if (wide) {
     const top = arch === 'unet' ? 18 : 6, y = (row) => top + row * PITCH + BOX / 2;
     const busX = 204, start = busX + 13;
-    conditioningBeside(d, { x: 96, bw: 184, y, busX }, hasLabel);
     if (arch === 'unet') {
-      d.dot(busX, y(3), true);
-      const bw = 184, middle = text ? 150 : 100;
-      const g = { xL: start + bw / 2, xc: start + bw + middle / 2, xR: start + 1.5 * bw + middle, bw, y,
-        busL: busX, busR: start + 2 * bw + middle + 13, busTop: 7 };
-      d.wire([[busX, g.busTop], [g.busR, g.busTop]], { cond: true, head: false });
-      unet(d, g, text ? textColumn(d, g.xc, y(0), y(1), 142) : null);
+      unetU(d, hasLabel, text);
     } else if (text) {
+      conditioningBeside(d, { x: 96, bw: 184, y, busX }, hasLabel);
       dit(d, { xa: start + 90, xm: start + 185, xb: start + 280, bw: 176, top, busX, busTop: y(3) }, true);
     } else {
+      conditioningBeside(d, { x: 96, bw: 184, y, busX }, hasLabel);
       dit(d, { xm: start + 24 + 97, bw: 194, top, busX, busTop: y(3) }, false);
     }
   } else {
