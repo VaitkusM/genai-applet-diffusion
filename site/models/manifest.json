@@ -78,6 +78,18 @@
    },
    "null": 0,
    "parameters": 2673667
+  },
+  "dit_text": {
+   "arch": "dit",
+   "cond": "text",
+   "schedule": "linear",
+   "pred_type": "v",
+   "files": {
+    "encoder": "dit_text_encoder.onnx",
+    "network": "dit_text.onnx"
+   },
+   "null": 0,
+   "parameters": 2285232
   }
  }
 }

@@ -157,3 +157,33 @@ def test_every_shipped_config_builds_and_runs(name):
     model = build_model(name)
     assert model(X, T, cond).shape == X.shape
     assert model(X, T, torch.full_like(cond, NULL[CONFIGS[name]["cond"]])).shape == X.shape
+
+
+def test_written_out_convolution_matches_torch():
+    from diffusion.models.basics import conv2d
+
+    conv = torch.nn.Conv2d(3, 5, 3, padding=1)
+    assert torch.allclose(conv2d(X, conv.weight, conv.bias), conv(X), atol=1e-5)
+
+
+def test_attention_weights_are_a_distribution_and_output_is_their_mean_of_values():
+    from diffusion.models.attention import Attention
+
+    attention = Attention(8, heads=1)
+    tokens = torch.randn(2, 5, 8)
+    out = attention(tokens)
+    weights = attention.weights[:, 0]  # (B, N, N)
+    assert torch.allclose(weights.sum(dim=-1), torch.ones(2, 5), atol=1e-6)
+    expected = attention.to_out(weights @ attention.to_v(tokens))
+    assert torch.allclose(out, expected, atol=1e-6)
+
+
+def test_written_out_layer_norms_match_torch():
+    from diffusion.models.basics import adaptive_layer_norm, layer_norm
+
+    tokens, emb = torch.randn(2, 5, 16), torch.randn(2, 8)
+    reference = torch.nn.LayerNorm(16, elementwise_affine=False)
+    assert torch.allclose(layer_norm(tokens), reference(tokens), atol=1e-5)
+    linear = torch.nn.Linear(8, 32)
+    scale, shift = linear(emb)[:, None].chunk(2, dim=-1)  # as in DiTBlock
+    assert torch.allclose(adaptive_layer_norm(tokens, emb, linear), reference(tokens) * (1 + scale) + shift, atol=1e-5)

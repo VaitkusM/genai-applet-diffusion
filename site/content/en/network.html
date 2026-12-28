@@ -2,6 +2,25 @@
 <p>The network maps a noisy input, a time and a condition to an output of the same shape as the input. It must combine information across the whole image, since at high noise only global structure is recoverable, and keep fine spatial detail, since at low noise the clean image differs from the input by little and the prediction must be accurate per pixel. Two families are in use: convolutional U-Nets and transformers.</p>
 <p>The diagram shows both architectures with the tensor shapes of the models on this page. Selecting a block shows what it does and its code.</p>
 <gd-demo name="architecture"></gd-demo>
+<h3>Building blocks: fully connected layers</h3>
+<p>A linear layer computes $y = Wx + b$: every output is a weighted sum of all inputs. A multilayer perceptron (MLP) alternates linear layers with a nonlinearity that is applied to each number separately, such as $\mathrm{SiLU}(z) = z / (1 + e^{-z})$. Without the nonlinearity the layers would collapse into one linear map. In the models on this page MLPs process vectors without spatial structure: the embedding of the time and, inside every transformer block, each token separately.</p>
+<gd-demo name="mlp-block"></gd-demo>
+<gd-code snippet="feedforward"></gd-code>
+<h3>Building blocks: convolution</h3>
+<p>A convolution computes each output value from a small neighbourhood of the input, here $3 \times 3$ positions, with the same weights at every position. A layer with $C_\text{in}$ input and $C_\text{out}$ output channels has $9\, C_\text{in} C_\text{out}$ weights, whatever the size of the image. Sharing the weights builds in two assumptions that suit images: nearby pixels belong together, and a pattern means the same wherever it occurs. One layer sees only its small neighbourhood; stacking layers and reducing the resolution enlarges the region that influences an output.</p>
+<p>The kernels in the illustration are fixed examples; a network learns its kernels.</p>
+<gd-demo name="conv-block"></gd-demo>
+<gd-code snippet="conv2d"></gd-code>
+<h3>Building blocks: attention</h3>
+<p>Attention lets every position read from all positions in one step. Each position $i$ emits a query $q_i$; each position $j$ offers a key $k_j$ and a value $v_j$; all three are linear functions of the features. The weights $a_{ij} = \mathrm{softmax}_j\big(q_i \cdot k_j / \sqrt{d}\big)$ say how much position $i$ reads from position $j$, and the output is the weighted mean $\sum_j a_{ij}\, v_j$. Which positions interact is decided by their content, not by their distance. The cost grows with the square of the number of positions, which is why the U-Net uses attention only at low resolution. Several heads compute this in parallel with different projections. If keys and values come from another sequence, such as text tokens, the same layer is cross-attention.</p>
+<p>In the illustration queries, keys and values are the mean colours of image patches, not learned projections: a patch attends to patches of similar colour.</p>
+<gd-demo name="attention-block"></gd-demo>
+<gd-code snippet="attention"></gd-code>
+<h3>Building blocks: normalisation and adaptive normalisation</h3>
+<p>Layer normalisation rescales the feature vector of each token to zero mean and unit variance, $\hat x = (x - \mu) / \sigma$, which keeps activations in a stable range through a deep stack. Ordinarily it is followed by a learned scale $\gamma$ and shift $\beta$ per feature, the same for every input. Adaptive layer normalisation (AdaLN) computes scale and shift from the conditioning vector $e$ instead: $(1 + \gamma(e))\, \hat x + \beta(e)$. This is how the DiT receives the noise level and the class: the condition changes, in every layer, which features are amplified. The residual blocks of the U-Net do the same after a group normalisation, which normalises groups of channels of a feature map.</p>
+<p>In the illustration scale and shift are fixed random linear functions of the time embedding; a model learns them.</p>
+<gd-demo name="norm-block"></gd-demo>
+<gd-code snippet="layer_norm"></gd-code>
 <h3>Time embedding</h3>
 <p>Both receive $t$ as a vector. The scalar is expanded into sines and cosines at geometrically spaced frequencies, as in the positional encoding of transformers, and passed through a small MLP. A class label, if present, is embedded and added to this vector.</p>
 <gd-code snippet="timestep_embedding"></gd-code>

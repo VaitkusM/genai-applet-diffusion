@@ -2,6 +2,25 @@
 <p>A hálózat egy zajos bemenetből, egy időpontból és egy feltételből a bemenettel azonos alakú kimenetet állít elő. Egyrészt a teljes kép információját össze kell kapcsolnia, mert nagy zajnál csak a globális szerkezet állítható helyre. Másrészt meg kell őriznie a finom térbeli részleteket, mert kis zajnál a tiszta kép alig tér el a bemenettől, és a predikciónak képpontonként pontosnak kell lennie. Két architektúracsalád használatos: a konvolúciós U-Net és a transzformer.</p>
 <p>Az ábra mindkét architektúrát az oldalon szereplő modellek tenzorméreteivel mutatja. Egy blokkot kiválasztva megjelenik a blokk leírása és kódja.</p>
 <gd-demo name="architecture"></gd-demo>
+<h3>Építőelemek: teljesen összekötött rétegek</h3>
+<p>A lineáris réteg az $y = Wx + b$ leképezést számítja ki: minden kimenet az összes bemenet súlyozott összege. A többrétegű perceptron (MLP) lineáris rétegeket váltogat egy nemlinearitással, amely minden számra külön hat; ilyen például a $\mathrm{SiLU}(z) = z / (1 + e^{-z})$ függvény. A nemlinearitás nélkül a rétegek egyetlen lineáris leképezéssé esnének össze. Az oldal modelljeiben az MLP térbeli szerkezet nélküli vektorokat dolgoz fel: az idő beágyazását, valamint a transzformerblokkokban minden egyes tokent külön.</p>
+<gd-demo name="mlp-block"></gd-demo>
+<gd-code snippet="feedforward"></gd-code>
+<h3>Építőelemek: konvolúció</h3>
+<p>A konvolúció minden kimeneti értéket a bemenet egy kis környezetéből számít ki, itt $3 \times 3$ pozícióból, és minden pozícióban ugyanazokat a súlyokat használja. Egy $C_\text{in}$ bemeneti és $C_\text{out}$ kimeneti csatornás rétegnek $9\, C_\text{in} C_\text{out}$ súlya van, a kép méretétől függetlenül. A súlyok megosztása két, képekre jól illő feltevést épít be: a szomszédos képpontok összetartoznak, és egy mintázat bárhol ugyanazt jelenti. Egy réteg csak a kis környezetét látja; a rétegek egymásra építése és a felbontás csökkentése növeli azt a tartományt, amely egy kimenetre hat.</p>
+<p>A szemléltetés magjai rögzített példák; a hálózat a magokat tanulja.</p>
+<gd-demo name="conv-block"></gd-demo>
+<gd-code snippet="conv2d"></gd-code>
+<h3>Építőelemek: figyelem</h3>
+<p>A figyelem révén minden pozíció egyetlen lépésben az összes pozícióból olvashat. Minden $i$ pozíció kiad egy $q_i$ lekérdezést; minden $j$ pozíció felkínál egy $k_j$ kulcsot és egy $v_j$ értéket; mindhárom a jellemzők lineáris függvénye. Az $a_{ij} = \mathrm{softmax}_j\big(q_i \cdot k_j / \sqrt{d}\big)$ súlyok megadják, hogy az $i$ pozíció mennyit olvas a $j$ pozícióból, a kimenet pedig a $\sum_j a_{ij}\, v_j$ súlyozott átlag. Azt, hogy mely pozíciók hatnak egymásra, a tartalmuk dönti el, nem a távolságuk. A költség a pozíciók számának négyzetével nő, ezért az U-Net csak kis felbontáson használ figyelmet. Több fej párhuzamosan, eltérő vetítésekkel számolja ugyanezt. Ha a kulcsok és az értékek egy másik sorozatból, például szövegtokenekből származnak, ugyanez a réteg keresztfigyelem.</p>
+<p>A szemléltetésben a lekérdezések, a kulcsok és az értékek a képfoltok átlagszínei, nem tanult vetítések: egy folt a hozzá hasonló színű foltokra figyel.</p>
+<gd-demo name="attention-block"></gd-demo>
+<gd-code snippet="attention"></gd-code>
+<h3>Építőelemek: normalizálás és adaptív normalizálás</h3>
+<p>A rétegnormalizálás minden token jellemzővektorát nulla átlagúra és egységnyi szórásúra skálázza, $\hat x = (x - \mu) / \sigma$, így az aktivációk egy mély hálózatban is stabil tartományban maradnak. Ezt rendszerint jellemzőnként egy tanult $\gamma$ skálatényező és $\beta$ eltolás követi, amely minden bemenetre ugyanaz. Az adaptív rétegnormalizálás (AdaLN) a skálatényezőt és az eltolást az $e$ kondicionáló vektorból számítja ki: $(1 + \gamma(e))\, \hat x + \beta(e)$. A DiT így kapja meg a zajszintet és az osztályt: a feltétel minden rétegben megváltoztatja, mely jellemzők erősödnek fel. Az U-Net reziduális blokkjai ugyanezt teszik egy csoportnormalizálás után, amely egy jellemzőtérkép csatornáinak csoportjait normalizálja.</p>
+<p>A szemléltetésben a skálatényező és az eltolás az időbeágyazás rögzített, véletlen lineáris függvénye; a modell ezeket tanulja.</p>
+<gd-demo name="norm-block"></gd-demo>
+<gd-code snippet="layer_norm"></gd-code>
 <h3>Időbeágyazás</h3>
 <p>Mindkettő vektorként kapja meg a $t$ értékét. A skalárból mértani sorozatot alkotó frekvenciájú szinuszok és koszinuszok lesznek, ahogyan a transzformerek pozíciókódolásában, az eredmény pedig egy kis MLP-n halad át. Ha van osztálycímke, annak beágyazása ehhez a vektorhoz adódik.</p>
 <gd-code snippet="timestep_embedding"></gd-code>

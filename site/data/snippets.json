@@ -9,6 +9,21 @@
   "line": 8,
   "code": "class Attention(nn.Module):\n    \"\"\"Multi-head attention from a sequence x (B, N, dim) to a context (B, M, context_dim).\n\n    With context = None the sequence attends to itself (self-attention).\n    With a text context it is cross-attention: every image token reads from\n    the text tokens.\n    \"\"\"\n\n    def __init__(self, dim, heads=4, context_dim=None):\n        super().__init__()\n        self.heads = heads\n        self.to_q = nn.Linear(dim, dim)\n        self.to_k = nn.Linear(context_dim or dim, dim)\n        self.to_v = nn.Linear(context_dim or dim, dim)\n        self.to_out = nn.Linear(dim, dim)\n        self.weights = None  # last attention weights, kept for visualisation\n\n    def forward(self, x, context=None):\n        context = x if context is None else context\n        B, N, D = x.shape\n        split = lambda z: z.view(B, -1, self.heads, D // self.heads).transpose(1, 2)\n        q, k, v = split(self.to_q(x)), split(self.to_k(context)), split(self.to_v(context))\n        weights = torch.softmax(q @ k.transpose(-1, -2) / (D // self.heads) ** 0.5, dim=-1)\n        self.weights = weights.detach()  # (B, heads, N, M)\n        out = (weights @ v).transpose(1, 2).reshape(B, N, D)\n        return self.to_out(out)"
  },
+ "feedforward": {
+  "file": "diffusion/models/attention.py",
+  "line": 38,
+  "code": "class FeedForward(nn.Sequential):\n    \"\"\"The MLP of a transformer block: widen, apply a nonlinearity, narrow again.\n    It acts on the last axis, so every token is processed separately.\"\"\"\n\n    def __init__(self, dim, mult=4):\n        super().__init__(nn.Linear(dim, mult * dim), nn.GELU(approximate=\"tanh\"), nn.Linear(mult * dim, dim))"
+ },
+ "conv2d": {
+  "file": "diffusion/models/basics.py",
+  "line": 12,
+  "code": "def conv2d(x, weight, bias, padding=1):\n    \"\"\"What nn.Conv2d computes. x: (B, C_in, H, W); weight: (C_out, C_in, k, k); bias: (C_out,).\"\"\"\n    B, _, H, W = x.shape\n    k = weight.shape[-1]\n    patches = F.unfold(x, k, padding=padding)  # (B, C_in*k*k, H*W): the k x k neighbourhood of every position\n    out = weight.flatten(1) @ patches + bias[:, None]  # the same weights at every position\n    return out.view(B, -1, H, W)"
+ },
+ "layer_norm": {
+  "file": "diffusion/models/basics.py",
+  "line": 23,
+  "code": "def layer_norm(x, eps=1e-5):\n    \"\"\"Normalise the feature vector of every token to zero mean and unit variance. x: (..., dim).\"\"\"\n    mean = x.mean(dim=-1, keepdim=True)\n    var = x.var(dim=-1, keepdim=True, unbiased=False)\n    return (x - mean) / torch.sqrt(var + eps)\n\n\ndef adaptive_layer_norm(x, emb, to_scale_shift):\n    \"\"\"Layer norm whose scale and shift are computed from the conditioning vector.\n    x: (B, N, dim); emb: (B, emb_dim); to_scale_shift: nn.Linear(emb_dim, 2 * dim).\"\"\"\n    scale, shift = to_scale_shift(emb)[:, None].chunk(2, dim=-1)\n    return layer_norm(x) * (1 + scale) + shift"
+ },
  "patchify": {
   "file": "diffusion/models/dit.py",
   "line": 19,

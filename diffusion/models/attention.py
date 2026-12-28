@@ -34,8 +34,11 @@ class Attention(nn.Module):
 # [/snippet]
 
 
+# [snippet:feedforward]
 class FeedForward(nn.Sequential):
-    """The MLP of a transformer block."""
+    """The MLP of a transformer block: widen, apply a nonlinearity, narrow again.
+    It acts on the last axis, so every token is processed separately."""
 
     def __init__(self, dim, mult=4):
         super().__init__(nn.Linear(dim, mult * dim), nn.GELU(approximate="tanh"), nn.Linear(mult * dim, dim))
+# [/snippet]
