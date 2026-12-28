@@ -1,167 +1,159 @@
-// Building block "(adaptive) layer normalisation", drawn as a pipeline over a
-// grid of numbers: rows are tokens, columns are features.
+// Building block "(adaptive) layer normalisation", as geometry.
 //
-//   x  --(per row: subtract the mean, divide by the deviation)-->  x_hat
-//      --(per column: times scale, plus shift)-->  output
-//
-// Plain layer normalisation uses a learned scale and shift that are the same
-// for every input. Adaptive layer normalisation (AdaLN) computes them from the
-// conditioning vector, here the embedding of the time plus a label vector.
-// The weights of that computation are fixed random numbers in this picture;
-// a model learns them (DiTBlock.modulation).
+// Tokens with three features are points in space. The mean of a token's
+// features is its height above the plane of zero-mean vectors (drawn as the
+// ground). Layer normalisation
+//   1. subtracts the mean: the point drops onto that plane;
+//   2. divides by the deviation: the point slides along the plane onto the
+//      circle of radius sqrt(3);
+// and then scale and shift, one number per feature, stretch the circle along
+// the feature axes and move it. Plain layer normalisation uses learned
+// constants for them; adaptive layer normalisation (AdaLN) computes them from
+// the conditioning vector, here the time embedding plus a label vector. The
+// weights of that computation are fixed random numbers in this picture; a
+// model learns them (DiTBlock.modulation).
 
 import { timestepEmbedding } from '../core/mlp.js';
 import { makeRng } from '../core/rng.js';
 import { t as tr } from '../i18n.js';
 import { Surface } from '../plot.js';
 import { canvasFont, colors, onTheme } from '../theme.js';
-import { button, controls, el, select, slider } from '../ui.js';
+import { animate, button, controls, el, legend, select, slider } from '../ui.js';
 
-const TOKENS = 6, DIM = 12, EMB = 32, LABELS = 10;
-const RANGE = 2.5; // values at +-RANGE get the full colour
-
-/** Mix two "#rrggbb" colours: a + f (b - a). */
-function mix(a, b, f) {
-  const parse = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  const x = parse(a), y = parse(b);
-  return `rgb(${x.map((v, i) => Math.round(v + Math.min(1, Math.max(0, f)) * (y[i] - v))).join(',')})`;
-}
-
-const mean = (row) => row.reduce((a, b) => a + b) / row.length;
-const deviation = (row) => { const m = mean(row); return Math.sqrt(row.reduce((a, b) => a + (b - m) ** 2, 0) / row.length); };
+const TOKENS = 36, EMB = 32, LABELS = 10, ROOT3 = Math.sqrt(3);
+// An orthonormal frame: E3 is the mean direction (1, 1, 1) / sqrt(3); E1 and E2 span the zero-mean plane.
+const E1 = [1 / Math.SQRT2, -1 / Math.SQRT2, 0], E2 = [1 / Math.sqrt(6), 1 / Math.sqrt(6), -2 / Math.sqrt(6)], E3 = [1 / ROOT3, 1 / ROOT3, 1 / ROOT3];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const lerp = (a, b, u) => a.map((v, i) => v + u * (b[i] - v));
 
 export default {
   options: {
     mode: { default: 'adaptive', values: ['adaptive', 'plain'] },
+    stage: { default: 3, min: 0, max: 3 },
     t: { default: 0.3, min: 0, max: 1 },
     label: { default: 3, min: 0, max: 9, integer: true },
     seed: { default: 1, integer: true },
   },
 
   mount(body, options) {
-    const state = { ...options, token: 1 };
-    const surface = new Surface();
-    surface.root.style.aspectRatio = 'auto';
-    surface.root.style.height = '21rem';
-    surface.canvas.style.touchAction = 'pan-y';
-    const status = el('div', { class: 'status' });
-    const note = el('div', { class: 'status', style: 'margin-top:0.2rem' });
+    const state = { ...options, yaw: 0.6, pitch: 0.42 };
+    const surface = new Surface({ aspect: 1.5 });
+    surface.root.style.minHeight = '17rem';
+    surface.canvas.style.touchAction = 'none';
+    surface.canvas.style.cursor = 'grab';
+    const status = el('div', { class: 'status' }), readout = el('div', { class: 'status', style: 'margin-top:0.2rem' });
 
     // Fixed random weights: emb -> scale and shift (AdaLN), label vectors, and the constants of plain layer norm.
-    const fixed = makeRng(42), numbers = (n, s) => Array.from({ length: n }, () => s * fixed.normal());
-    const toScale = numbers(DIM * EMB, 0.09), toShift = numbers(DIM * EMB, 0.12);
+    const fixed = makeRng(11), numbers = (n, s) => Array.from({ length: n }, () => s * fixed.normal());
+    const toScale = numbers(3 * EMB, 0.085), toShift = numbers(3 * EMB, 0.13);
     const labelVectors = Array.from({ length: LABELS }, () => numbers(EMB, 1));
-    const plainScale = numbers(DIM, 0.3), plainShift = numbers(DIM, 0.4);
+    const plainScale = [0.35, -0.3, 0.1], plainShift = [0.5, -0.2, 0.6];
 
-    function compute() {
-      const rng = makeRng(10 + state.seed);
-      // Tokens with different offsets and spreads, so that normalisation has something to do.
-      const x = Array.from({ length: TOKENS }, () => {
-        const offset = 1.1 * rng.normal(), spread = 0.3 + 1.5 * rng.uniform();
-        return Array.from({ length: DIM }, () => offset + spread * rng.normal());
+    function scaleShift() {
+      if (state.mode === 'plain') return [plainScale, plainShift];
+      const emb = new Float32Array(EMB);
+      timestepEmbedding(state.t, EMB, emb, 0);
+      for (let i = 0; i < EMB; i++) emb[i] += 0.5 * labelVectors[state.label][i]; // emb = time embedding + label embedding
+      const apply = (weights) => [0, 1, 2].map((j) => emb.reduce((sum, e, i) => sum + weights[j * EMB + i] * e, 0));
+      return [apply(toScale), apply(toShift)];
+    }
+    const affine = (p, [scale, shift]) => p.map((v, j) => v * (1 + scale[j]) + shift[j]);
+
+    /** Positions of every token at the four stages: input, mean removed, normalised, scaled and shifted. */
+    function stages(modulation) {
+      const rng = makeRng(20 + state.seed);
+      return Array.from({ length: TOKENS }, () => {
+        const angle = 2 * Math.PI * rng.uniform(), radius = 0.5 + 2.6 * rng.uniform(), height = 0.3 + 1.2 * rng.normal();
+        const x = [0, 1, 2].map((j) => radius * (Math.cos(angle) * E1[j] + Math.sin(angle) * E2[j]) + height * E3[j]);
+        const mean = (x[0] + x[1] + x[2]) / 3, centred = x.map((v) => v - mean);
+        const deviation = Math.sqrt(dot(centred, centred) / 3), normalised = centred.map((v) => v / deviation);
+        return [x, centred, normalised, affine(normalised, modulation)];
       });
-      const normalised = x.map((row) => { const m = mean(row), s = deviation(row); return row.map((v) => (v - m) / s); });
-      let scale = plainScale, shift = plainShift;
-      if (state.mode === 'adaptive') {
-        const emb = new Float32Array(EMB);
-        timestepEmbedding(state.t, EMB, emb, 0);
-        for (let i = 0; i < EMB; i++) emb[i] += 0.5 * labelVectors[state.label][i]; // emb = time embedding + label embedding
-        const dot = (weights, j) => emb.reduce((sum, e, i) => sum + weights[j * EMB + i] * e, 0);
-        scale = Array.from({ length: DIM }, (_, j) => dot(toScale, j));
-        shift = Array.from({ length: DIM }, (_, j) => dot(toShift, j));
-      }
-      const output = normalised.map((row) => row.map((v, j) => v * (1 + scale[j]) + shift[j]));
-      return { grids: [x, normalised, output], scale, shift };
     }
 
-    let layout = null; // geometry of the last drawing, for the pointer
-
     function draw() {
-      const c = colors(), { ctx, w, h } = surface, { grids, scale, shift } = compute();
-      const value = (v) => mix(c.bg, c.series[v >= 0 ? 0 : 1], Math.abs(v) / RANGE);
-      const stats = w > 560 ? 58 : 0, gap = w > 560 ? 84 : 18, pad = 6;
-      const panel = (w - 2 * pad - 2 * gap) / 3, heat = panel - stats, cell = heat / DIM, rowH = 21;
-      const top = 70, bars = top + TOKENS * rowH + 30, barsH = h - bars - 8;
-      const left = (k) => pad + k * (panel + gap);
-      layout = { top, rowH, left, heat };
+      const c = colors(), { ctx, w, h } = surface, modulation = scaleShift();
+      const unit = Math.min(w / 9.5, h / 6.6), cy = h * 0.6, cx = w / 2;
+      const cosY = Math.cos(state.yaw), sinY = Math.sin(state.yaw), cosP = Math.cos(state.pitch), sinP = Math.sin(state.pitch);
+      // Orthographic view: the zero-mean plane is the ground, the mean direction points up.
+      const project = (p) => {
+        const a = dot(p, E1), b = dot(p, E2), up = dot(p, E3), depth = a * sinY + b * cosY;
+        return [cx + unit * (a * cosY - b * sinY), cy - unit * (up * cosP + depth * sinP)];
+      };
+      const path = (points, close = false) => {
+        ctx.beginPath();
+        points.forEach((p, i) => { const [x, y] = project(p); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        if (close) ctx.closePath();
+      };
+      const ring = (radius) => Array.from({ length: 73 }, (_, k) => {
+        const a = 2 * Math.PI * k / 72;
+        return [0, 1, 2].map((j) => radius * (Math.cos(a) * E1[j] + Math.sin(a) * E2[j]));
+      });
       surface.clear();
-      ctx.font = canvasFont(); ctx.textBaseline = 'middle'; ctx.lineWidth = 1;
+      ctx.font = canvasFont(); ctx.lineWidth = 1; ctx.lineJoin = 'round';
 
-      const titles = [tr('demo.norm-block.input'), tr('demo.norm-block.normalised'), tr('demo.norm-block.output')];
-      grids.forEach((grid, k) => {
-        const x0 = left(k);
-        ctx.fillStyle = c.ink; ctx.textAlign = 'left';
-        ctx.fillText(titles[k], x0, 9);
-        // the grid: rows are tokens, columns are features
-        grid.forEach((row, i) => row.forEach((v, j) => {
-          ctx.fillStyle = value(v);
-          ctx.fillRect(x0 + j * cell, top + i * rowH, cell - 1, rowH - 1);
-        }));
-        ctx.strokeStyle = c.ink; ctx.lineWidth = 1.5;
-        ctx.strokeRect(x0 - 1.5, top + state.token * rowH - 1.5, heat + 2, rowH + 2); // the selected token
-        ctx.lineWidth = 1;
-        if (stats) { // mean and deviation of every row
-          ctx.textAlign = 'right'; ctx.fillStyle = c.ink2;
-          ctx.fillText('μ', x0 + heat + 26, top - 9); ctx.fillText('σ', x0 + heat + 54, top - 9);
-          grid.forEach((row, i) => {
-            ctx.fillStyle = i === state.token ? c.ink : c.ink2;
-            ctx.fillText(mean(row).toFixed(1).replace('-0.0', '0.0'), x0 + heat + 28, top + i * rowH + rowH / 2);
-            ctx.fillText(deviation(row).toFixed(1), x0 + heat + 56, top + i * rowH + rowH / 2);
-          });
-        }
-        // the selected token as bars
-        const mid = bars + barsH / 2, unit = barsH / (2 * 3.2);
-        ctx.strokeStyle = c.rule;
-        ctx.beginPath(); ctx.moveTo(x0, mid); ctx.lineTo(x0 + heat, mid); ctx.stroke();
-        grid[state.token].forEach((v, j) => {
-          const clipped = Math.max(-3.2, Math.min(3.2, v));
-          ctx.fillStyle = c.series[v >= 0 ? 0 : 1];
-          ctx.fillRect(x0 + j * cell + 1, Math.min(mid, mid - clipped * unit), cell - 3, Math.abs(clipped * unit));
-        });
+      // ground: the plane of zero-mean vectors
+      path(ring(3.4), true); ctx.fillStyle = c.panel; ctx.fill(); ctx.strokeStyle = c.rule; ctx.stroke();
+      // the mean direction
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = c.ink3;
+      path([E3.map((v) => -0.2 * v), E3.map((v) => 3.1 * v)]); ctx.stroke(); ctx.setLineDash([]);
+      const text = (p, string, color = c.ink2) => { const [x, y] = project(p); ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(string, x, y); };
+      text(E3.map((v) => 3.35 * v), tr('demo.norm-block.mean-axis'));
+      // the three feature axes
+      ['x₁', 'x₂', 'x₃'].forEach((name, j) => {
+        const axis = [0, 0, 0]; axis[j] = 2.6;
+        ctx.strokeStyle = c.ink3; path([[0, 0, 0], axis]); ctx.stroke();
+        const label = [0, 0, 0]; label[j] = 2.85; text(label, name);
       });
-      ctx.fillStyle = c.ink2; ctx.textAlign = 'left';
-      ctx.fillText(tr('demo.norm-block.token', { n: state.token + 1 }), left(0), bars - 12);
+      // the circle that normalisation maps to, and its image under scale and shift
+      const circle = ring(ROOT3);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = c.series[0]; ctx.globalAlpha = state.stage >= 1.5 ? 1 : 0.35; path(circle, true); ctx.stroke();
+      ctx.strokeStyle = c.series[1]; ctx.globalAlpha = state.stage >= 2.5 ? 1 : 0.35; path(circle.map((p) => affine(p, modulation)), true); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineWidth = 1;
 
-      // scale and shift: one number per feature, drawn on top of the columns they act on
-      const x2 = left(2);
-      [[scale.map((s) => 1 + s), 34, '×', (v) => mix(c.bg, c.ink, 0.32 * v)], [shift, 50, '+', value]].forEach(([strip, y, sign, colour]) => {
-        strip.forEach((v, j) => { ctx.fillStyle = colour(v); ctx.fillRect(x2 + j * cell, y, cell - 1, 13); });
-        ctx.strokeStyle = c.ink3; ctx.strokeRect(x2 - 0.5, y - 0.5, heat, 14);
-        ctx.fillStyle = c.ink; ctx.textAlign = 'right';
-        ctx.fillText(sign, x2 - 5, y + 7);
-      });
-
-      // arrows between the grids
-      [0, 1].forEach((k) => {
-        const x = left(k) + panel + 4, y = top + TOKENS * rowH / 2, x1 = left(k + 1) - 8;
-        ctx.strokeStyle = ctx.fillStyle = c.ink3;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x1, y); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x1 + 5, y); ctx.lineTo(x1 - 1, y - 3.5); ctx.lineTo(x1 - 1, y + 3.5); ctx.fill();
-      });
-      if (stats) {
-        ctx.fillStyle = c.ink2; ctx.textAlign = 'center';
-        ctx.fillText('(x − μ) / σ', left(0) + panel + gap / 2, top + TOKENS * rowH / 2 - 12);
-        ctx.fillText(tr('demo.norm-block.per-row'), left(0) + panel + gap / 2, top + TOKENS * rowH / 2 + 12);
-        ctx.fillText('× , +', left(1) + panel + gap / 2, top + TOKENS * rowH / 2 - 12);
-        ctx.fillText(tr('demo.norm-block.per-column'), left(1) + panel + gap / 2, top + TOKENS * rowH / 2 + 12);
+      // tokens: where they are at the current stage, with a trace back to the previous stage
+      const k = Math.min(2, Math.floor(state.stage)), u = state.stage - k;
+      for (const positions of stages(modulation)) {
+        const now = lerp(positions[k], positions[k + 1], u);
+        if (u > 0) { ctx.strokeStyle = c.ink3; ctx.globalAlpha = 0.5; path([positions[k], now]); ctx.stroke(); ctx.globalAlpha = 1; }
+        const [x, y] = project(now);
+        ctx.fillStyle = state.stage > 2 ? c.series[1] : state.stage > 1 ? c.series[0] : c.ink2;
+        ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 2 * Math.PI); ctx.fill();
       }
 
-      note.textContent = tr(`demo.norm-block.strips.${state.mode}`);
-      const s = grids.map((grid) => [mean(grid[state.token]), deviation(grid[state.token])]);
-      status.textContent = tr('demo.norm-block.status', {
-        n: state.token + 1, m0: s[0][0].toFixed(2), s0: s[0][1].toFixed(2), m2: s[2][0].toFixed(2), s2: s[2][1].toFixed(2) });
+      const [scale, shift] = modulation, list = (values) => `(${values.map((v) => v.toFixed(2).replace('-', '−')).join(', ')})`;
+      status.textContent = tr(`demo.norm-block.stage.${Math.round(state.stage)}`);
+      readout.textContent = tr(`demo.norm-block.values.${state.mode}`, { scale: list(scale.map((s) => 1 + s)), shift: list(shift) });
     }
     surface.draw = draw;
 
-    // Pointing at a row of any grid selects that token.
-    const pick = (event) => {
-      if (!layout) return;
-      const [, y] = surface.pointer(event), row = Math.floor((y - layout.top) / layout.rowH);
-      if (row >= 0 && row < TOKENS && row !== state.token) { state.token = row; draw(); }
-    };
-    surface.canvas.addEventListener('pointermove', pick);
-    surface.canvas.addEventListener('pointerdown', pick);
+    // Drag to turn the view.
+    let grab = null;
+    surface.canvas.addEventListener('pointerdown', (e) => { surface.canvas.setPointerCapture(e.pointerId); grab = [e.clientX, e.clientY, state.yaw, state.pitch]; });
+    surface.canvas.addEventListener('pointermove', (e) => {
+      if (!grab || !e.buttons) return;
+      state.yaw = grab[2] + (e.clientX - grab[0]) * 0.01;
+      state.pitch = Math.min(Math.PI / 2, Math.max(0, grab[3] + (e.clientY - grab[1]) * 0.01));
+      draw();
+    });
+    surface.canvas.addEventListener('pointerup', () => { grab = null; });
 
+    const stage = slider({ label: tr('demo.norm-block.stage'), min: 0, max: 3, step: 0.02, value: state.stage,
+      format: (v) => String(Math.round(v)), onInput: (v) => { stopPlaying(); state.stage = v; draw(); } });
+    let stop = null;
+    const stopPlaying = () => { if (stop) stop(); stop = null; play.textContent = tr('ui.play'); };
+    const play = button(tr('ui.play'), () => {
+      if (stop) { stopPlaying(); return; }
+      play.textContent = tr('ui.pause');
+      let position = state.stage >= 3 ? 0 : state.stage;
+      stop = animate(() => {
+        position = Math.min(3, position + 0.012);
+        state.stage = position; stage.value = position; draw();
+        if (position >= 3) { stopPlaying(); return false; }
+        return true;
+      });
+    });
     const time = slider({ label: 't', min: 0, max: 1, step: 0.01, value: state.t, format: (v) => v.toFixed(2), onInput: (v) => { state.t = v; draw(); } });
     const label = select({ label: tr('opt.label'), value: String(state.label), options: Array.from({ length: LABELS }, (_, d) => [String(d), String(d)]),
       onChange: (v) => { state.label = Number(v); draw(); } });
@@ -169,14 +161,17 @@ export default {
     sync();
 
     body.append(
-      el('div', { style: 'max-width:48rem' }, surface.root), note,
+      el('div', { style: 'max-width:40rem' }, surface.root),
+      legend([['var(--ink-2)', tr('demo.norm-block.legend.tokens'), 'dot'], ['var(--c1)', tr('demo.norm-block.legend.circle')], ['var(--c2)', tr('demo.norm-block.legend.image')]]),
+      controls(stage, play,
+        button(tr('demo.norm-block.top'), () => { state.pitch = state.pitch > 1.5 ? 0.42 : Math.PI / 2; draw(); }),
+        button(tr('demo.norm-block.new-input'), () => { state.seed += 1; draw(); })),
       controls(
         select({ label: tr('demo.norm-block.mode'), value: state.mode,
           options: [['adaptive', tr('demo.norm-block.mode.adaptive')], ['plain', tr('demo.norm-block.mode.plain')]],
           onChange: (v) => { state.mode = v; sync(); draw(); } }),
-        time, label,
-        button(tr('demo.norm-block.new-input'), () => { state.seed += 1; draw(); })),
-      status);
+        time, label),
+      status, readout);
     onTheme(draw, body);
   },
 };
