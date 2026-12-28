@@ -90,6 +90,17 @@
    },
    "null": 0,
    "parameters": 2285232
+  },
+  "unet_sketch": {
+   "arch": "unet",
+   "cond": "sketch",
+   "schedule": "linear",
+   "pred_type": "v",
+   "files": {
+    "network": "unet_sketch.onnx"
+   },
+   "null": 0.0,
+   "parameters": 2024099
   }
  }
 }
