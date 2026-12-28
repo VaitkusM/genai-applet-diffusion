@@ -23,6 +23,8 @@ The text encoder (0.4 M parameters, included in the counts) is trained jointly w
 
 Retrain everything with `scripts/train_all.sh` (about seven hours), then `uv run python -m tools.export_models`.
 
+A run can be paused and continued: `touch runs/<name>/PAUSE` (or Ctrl-C) saves `runs/<name>/checkpoint.pt` and stops after the current step; the same command with `--resume` continues. A checkpoint is also written every 1000 steps.
+
 ## Evaluation
 
 Samples are generated with 30 DDIM steps (`eta = 0`) and judged by a small CNN digit classifier trained on the real coloured data (98.9 % on real test images). Digit and background colours are read from the pixels: the background is the median border colour, the digit colour the mean of the pixels that differ from it, each mapped to the nearest palette colour (99.9 % and 100 % correct on real images). `w` is the guidance scale; `w = 1` is the conditional model without guidance.

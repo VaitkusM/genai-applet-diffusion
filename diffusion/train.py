@@ -69,11 +69,17 @@ class EMA:
 
 # [snippet:train_loop]
 def train(model, batches, schedule, pred_type, steps, lr=3e-4, null=None, p_drop=0.1,
-          time_sampling="uniform", ema_decay=0.999, log_every=500):
-    """Train `model` for `steps` steps. `batches()` returns (x0, cond); cond may be None."""
-    opt = torch.optim.Adam(model.parameters(), lr=lr)
-    ema = EMA(model, ema_decay)
-    for i in range(1, steps + 1):
+          time_sampling="uniform", ema_decay=0.999, log_every=500,
+          opt=None, ema=None, first_step=1, after_step=None):
+    """Train `model` up to step `steps`. `batches()` returns (x0, cond); cond may be None.
+
+    The last four arguments serve long runs (scripts/train_image.py): a restored
+    optimizer and average, the step to continue from, and a function called
+    after every step that saves checkpoints and returns True to stop.
+    """
+    opt = opt or torch.optim.Adam(model.parameters(), lr=lr)
+    ema = ema or EMA(model, ema_decay)
+    for i in range(first_step, steps + 1):
         x0, cond = batches()
         if cond is not None and null is not None:
             cond = drop_condition(cond, null, p_drop)
@@ -84,5 +90,7 @@ def train(model, batches, schedule, pred_type, steps, lr=3e-4, null=None, p_drop
         ema.update(model)
         if i % log_every == 0:
             print(f"step {i:6d}  loss {loss.item():.4f}", flush=True)
+        if after_step is not None and after_step(i):
+            break
     return ema.model
 # [/snippet]
