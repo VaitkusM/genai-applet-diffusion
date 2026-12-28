@@ -1,6 +1,7 @@
 // The two block diagrams of the course page: one training step and the
 // sampling loop. Each block belongs to a topic (a file in content/<lang>/);
-// selecting a block opens that topic.
+// selecting a block opens that topic. Every block shows a small picture of
+// what it holds or does (js/pipeline-art.js).
 //
 // A diagram is data: blocks with positions in a 1000-unit-wide coordinate
 // system, and wires as lists of points. To change a diagram, edit PIPELINES;
@@ -11,6 +12,7 @@
 
 import { t } from './i18n.js';
 import { mathSpan } from './math.js';
+import { blockArt } from './pipeline-art.js';
 import { el } from './ui.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -19,60 +21,60 @@ const SVG = 'http://www.w3.org/2000/svg';
 // A block without `topic` cannot be selected.
 export const PIPELINES = {
   training: {
-    height: 234,
+    height: 412,
     blocks: [
-      { id: 'noise', topic: 'forward', kind: 'terminal', x: 20, y: 8, w: 120, h: 40 },
-      { id: 'time', topic: 'time', x: 250, y: 8, w: 130, h: 40 },
-      { id: 'data', topic: 'data', kind: 'terminal', x: 20, y: 80, w: 120, h: 48 },
-      { id: 'forward', topic: 'forward', x: 200, y: 80, w: 150, h: 48 },
-      { id: 'network', topic: 'network', x: 470, y: 80, w: 170, h: 48 },
-      { id: 'loss', topic: 'loss', x: 715, y: 80, w: 140, h: 48 },
-      { id: 'update', topic: 'loss', x: 885, y: 80, w: 100, h: 48 },
-      { id: 'dropout', topic: 'dropout', x: 320, y: 168, w: 160, h: 44 },
-      { id: 'target', topic: 'target', x: 715, y: 168, w: 140, h: 44 },
+      { id: 'noise', topic: 'forward', kind: 'terminal', x: 20, y: 10, w: 130, h: 94 },
+      { id: 'time', topic: 'time', x: 250, y: 10, w: 150, h: 94 },
+      { id: 'data', topic: 'data', kind: 'terminal', x: 20, y: 150, w: 130, h: 104 },
+      { id: 'forward', topic: 'forward', x: 215, y: 150, w: 200, h: 104 },
+      { id: 'network', topic: 'network', x: 500, y: 150, w: 190, h: 104 },
+      { id: 'loss', topic: 'loss', x: 745, y: 150, w: 120, h: 104 },
+      { id: 'update', topic: 'loss', x: 890, y: 150, w: 100, h: 104 },
+      { id: 'dropout', topic: 'dropout', x: 330, y: 300, w: 170, h: 94 },
+      { id: 'target', topic: 'target', x: 715, y: 300, w: 180, h: 94 },
     ],
     wires: [
-      { points: [[140, 104], [200, 104]], label: 'x_0', at: [170, 94] },
-      { points: [[140, 28], [225, 28], [225, 80]], label: '\\eps', at: [182, 18] },
-      { points: [[300, 48], [300, 80]], label: 't', at: [310, 64] },
-      { points: [[380, 28], [520, 28], [520, 80]], label: 't', at: [450, 18] },
-      { points: [[350, 104], [470, 104]], label: 'x_t', at: [410, 94] },
+      { points: [[150, 202], [215, 202]], label: 'x_0', at: [182, 192] },
+      { points: [[150, 57], [240, 57], [240, 150]], label: '\\eps', at: [195, 47] },
+      { points: [[300, 104], [300, 150]], label: 't', at: [310, 127] },
+      { points: [[400, 57], [560, 57], [560, 150]], label: 't', at: [480, 47] },
+      { points: [[415, 202], [500, 202]], label: 'x_t', at: [457, 192] },
       // The condition passes under the wire to the target: drawn with a gap at the crossing.
-      { points: [[80, 128], [80, 190], [268, 190]], head: false, label: 'c', at: [175, 180] },
-      { points: [[282, 190], [320, 190]] },
-      { points: [[480, 190], [555, 190], [555, 128]], label: 'c\\ /\\ \\varnothing', at: [517, 180] },
-      { points: [[640, 104], [715, 104]] },
-      { points: [[275, 128], [275, 226], [785, 226], [785, 212]], label: 'x_0,\\ \\eps,\\ t', at: [590, 216] },
-      { points: [[785, 168], [785, 128]] },
-      { points: [[855, 104], [885, 104]] },
-      { points: [[935, 80], [935, 58], [600, 58], [600, 80]], dashed: true, label: '\\theta', at: [768, 49] },
+      { points: [[85, 254], [85, 347], [258, 347]], head: false, label: 'c', at: [170, 337] },
+      { points: [[272, 347], [330, 347]] },
+      { points: [[500, 347], [595, 347], [595, 254]], label: 'c\\ /\\ \\varnothing', at: [547, 337] },
+      { points: [[690, 202], [745, 202]] },
+      { points: [[265, 254], [265, 404], [805, 404], [805, 394]], label: 'x_0,\\ \\eps,\\ t', at: [610, 394] },
+      { points: [[805, 300], [805, 254]] },
+      { points: [[865, 202], [890, 202]] },
+      { points: [[940, 150], [940, 124], [640, 124], [640, 150]], dashed: true, label: '\\theta', at: [790, 114] },
     ],
   },
   sampling: {
-    height: 234,
+    height: 400,
     blocks: [
-      { id: 'label', topic: 'label', x: 205, y: 8, w: 115, h: 40 },
-      { id: 'text', topic: 'text', x: 325, y: 8, w: 120, h: 40 },
-      { id: 'image', topic: 'image-cond', x: 450, y: 8, w: 115, h: 40 },
-      { id: 'init', topic: 'init', x: 15, y: 96, w: 125, h: 48 },
-      { id: 'network2', topic: 'network', x: 230, y: 96, w: 320, h: 48 },
-      { id: 'guidance', topic: 'guidance', x: 580, y: 96, w: 140, h: 48 },
-      { id: 'convert', topic: 'convert', x: 745, y: 96, w: 95, h: 48 },
-      { id: 'step', topic: 'step', x: 868, y: 96, w: 122, h: 48 },
-      { id: 'output', kind: 'terminal', x: 868, y: 8, w: 122, h: 40 },
-      { id: 'inpaint', topic: 'inpaint', kind: 'optional', x: 420, y: 182, w: 190, h: 42 },
+      { id: 'label', topic: 'label', x: 205, y: 10, w: 120, h: 90 },
+      { id: 'text', topic: 'text', x: 335, y: 10, w: 130, h: 90 },
+      { id: 'image', topic: 'image-cond', x: 475, y: 10, w: 110, h: 90 },
+      { id: 'init', topic: 'init', x: 10, y: 150, w: 130, h: 104 },
+      { id: 'network2', topic: 'network', x: 215, y: 150, w: 370, h: 104 },
+      { id: 'guidance', topic: 'guidance', x: 605, y: 150, w: 125, h: 104 },
+      { id: 'convert', topic: 'convert', x: 748, y: 150, w: 100, h: 104 },
+      { id: 'step', topic: 'step', x: 866, y: 150, w: 128, h: 104 },
+      { id: 'output', kind: 'terminal', x: 866, y: 6, w: 128, h: 94 },
+      { id: 'inpaint', topic: 'inpaint', kind: 'optional', x: 400, y: 300, w: 200, h: 90 },
     ],
     wires: [
-      { points: [[140, 120], [230, 120]], label: 'x_t', at: [208, 110] },
-      { points: [[262, 48], [262, 96]] },
-      { points: [[385, 48], [385, 96]], label: 'c', at: [395, 72] },
-      { points: [[507, 48], [507, 96]] },
-      { points: [[550, 120], [580, 120]] },
-      { points: [[720, 120], [745, 120]] },
-      { points: [[840, 120], [868, 120]] },
-      { points: [[929, 96], [929, 48]], label: 't = 0', at: [956, 72] },
-      { points: [[929, 144], [929, 203], [610, 203]], label: 'x_s', at: [770, 193] },
-      { points: [[420, 203], [185, 203], [185, 120]], label: 's \\to t', at: [300, 193], junction: true },
+      { points: [[140, 202], [215, 202]], label: 'x_t', at: [197, 192] },
+      { points: [[265, 100], [265, 150]] },
+      { points: [[400, 100], [400, 150]], label: 'c', at: [410, 125] },
+      { points: [[530, 100], [530, 150]] },
+      { points: [[585, 202], [605, 202]] },
+      { points: [[730, 202], [748, 202]] },
+      { points: [[848, 202], [866, 202]] },
+      { points: [[930, 150], [930, 100]], label: 't = 0', at: [958, 125] },
+      { points: [[930, 254], [930, 345], [600, 345]], label: 'x_s', at: [765, 335] },
+      { points: [[400, 345], [178, 345], [178, 202]], label: 's \\to t', at: [290, 335], junction: true },
     ],
   },
 };
@@ -114,7 +116,7 @@ export function renderPipeline(name, onSelect) {
     if (label) root.append(el('span', { class: 'wire-label', style: `left:${at[0] / 10}%;top:${100 * at[1] / height}%` }, mathSpan(`$${label}$`)));
   }
   const buttons = blocks.map(({ id, topic, kind = 'block', x, y, w, h }) => {
-    const content = [mathSpan(t(`block.${id}`), 'block-title'), mathSpan(t(`block.${id}.sub`), 'block-sub')];
+    const content = [blockArt(id), mathSpan(t(`block.${id}`), 'block-title'), mathSpan(t(`block.${id}.sub`), 'block-sub')];
     const attrs = { class: `block ${kind}`, style: place(x, y, w, h), 'data-topic': topic ?? '' };
     return topic
       ? el('button', { ...attrs, type: 'button', 'aria-pressed': 'false', onclick: () => onSelect(topic) }, ...content)
