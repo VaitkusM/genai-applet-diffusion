@@ -149,3 +149,13 @@ export function blockArt(id) {
   if (ART[id]) loadAssets().then((a) => holder.replaceChildren(ART[id](a))).catch((error) => console.error(error));
   return holder;
 }
+
+/**
+ * Data URLs of two thumbnails for other diagrams (the network diagram):
+ * { xt: a noisy image, output: the velocity target for it }.
+ */
+export async function thumbnailURLs() {
+  const a = await loadAssets();
+  const url = (pixels) => { const canvas = imageCanvas(); drawImage(canvas, pixels); return canvas.toDataURL(); };
+  return { xt: url(a.xt(0.5)), output: url(a.v) };
+}

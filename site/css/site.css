@@ -317,3 +317,16 @@ svg.arch-sample { display: inline-block; vertical-align: middle; margin: 0 0.35e
 /* A listing that starts closed: <gd-code snippet="..." collapsed> */
 details.code-details > summary { cursor: pointer; font-family: var(--sans); font-size: 0.8rem; color: var(--ink-2); margin-bottom: 0.4rem; }
 details.code-details > summary:hover { color: var(--ink); }
+
+/* pictures in the boxes of the network diagram (demos/architecture.js: icon()) */
+.arch-icon .i-line { fill: none; stroke: var(--ink-2); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+.arch-icon .i-soft { fill: none; stroke: var(--ink-3); stroke-width: 0.9; stroke-linecap: round; }
+.arch-icon .i-accent { fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.arch-icon .i-accent-fill { fill: var(--accent); stroke: none; }
+.arch-icon .i-fill { fill: var(--bg); stroke: var(--ink-2); stroke-width: 0.9; }
+.arch-icon .i-dot { fill: var(--ink-2); stroke: none; }
+.arch-icon .i-token { fill: var(--ink-3); stroke: none; }
+.arch-icon .i-token.text { fill: var(--accent); }
+.arch-icon .i-ghost { fill: none; stroke: var(--ink-3); stroke-width: 0.7; stroke-dasharray: 1.2 1; }
+.arch-icon .i-text { font-size: 10px; font-weight: 600; fill: var(--ink); stroke: none; }
+.arch-icon image { image-rendering: pixelated; }

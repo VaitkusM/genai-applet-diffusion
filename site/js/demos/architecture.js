@@ -3,6 +3,7 @@
 // a block shows what it does and its code.
 
 import { language, t as tr } from '../i18n.js';
+import { thumbnailURLs } from '../pipeline-art.js';
 import { button, controls, el, select } from '../ui.js';
 
 // Shapes (without the batch axis B) and parameter counts of the models in
@@ -61,10 +62,12 @@ const SNIPPETS = {
   ditblock: ['ditblock'], self_attn: ['ditblock', 'attention'], mlp: ['ditblock'], slice: ['dit'], final: ['dit'],
 };
 
-const BOX = 30;      // height of a box
-const PITCH = 42;    // distance between rows
+let BOX = 30;        // height of a box; set by build(): larger in the wide layout, which has pictures
+let PITCH = 42;      // distance between rows; set by build()
 const HEAD = 6;      // length of an arrow head
-const WIDE = 610;    // from this available width on, the conditioning is drawn beside the network
+const WIDE = 770;    // from this available width on, the conditioning is drawn beside the network
+const ICON = 44;     // width reserved for the picture in a box (wide layout only)
+const ICON_SCALE = 1.7; // pictures are drawn in a 22 x 22 box and enlarged by this factor
 
 const shape = (dims) => (dims.length ? `(B, ${dims.join(', ')})` : '(B,)');
 const title = (key, vars) => tr(`demo.architecture.node.${key}`, vars);
@@ -77,9 +80,82 @@ function svg(tag, attrs = {}, ...children) {
   return node;
 }
 
+// ------------------------------------------------------------------ pictures
+// In the wide layout every box carries a small picture (22 x 22 units, drawn
+// at the left of the box). Feature maps are drawn to scale: the side of the
+// square shows the resolution, the number of stacked layers the channels.
+// Token sequences are rows of squares; text tokens use the accent colour.
+
+const line = (d, cls = 'i-line') => svg('path', { class: cls, d });
+
+/** A (C, H, W) feature map: side by resolution, layers by channels (32 -> 1, 64 -> 2, 128 -> 3, ...). */
+function featureMap([channels, height]) {
+  const side = height >= 32 ? 15 : height >= 16 ? 11.5 : 8;
+  const layers = channels <= 3 ? 1 : Math.max(1, Math.round(Math.log2(channels / 16)));
+  const rects = [];
+  for (let k = layers - 1; k >= 0; k--) {
+    const shift = (k - (layers - 1) / 2) * 2.2;
+    rects.push(svg('rect', { class: 'i-fill', x: 11 - side / 2 + shift, y: 11 - side / 2 - shift, width: side, height: side, rx: 1 }));
+  }
+  const front = (layers - 1) / 2 * 2.2; // the front layer is shifted to the lower left
+  return { rects, cx: 11 - front, cy: 11 + front };
+}
+
+/** The mark of an operation, centred on the front layer of a feature map. */
+const MARKS = {
+  resblock: (x, y) => line(`M${x - 3} ${y}H${x + 3}M${x} ${y - 3}V${y + 3}`, 'i-accent'), // +: residual connection
+  attnblock: (x, y) => svg('g', {}, line(`M${x - 3} ${y + 2.5}L${x} ${y - 3}L${x + 3} ${y + 2.5}Z`, 'i-accent'),
+    ...[[-3, 2.5], [0, -3], [3, 2.5]].map(([dx, dy]) => svg('circle', { class: 'i-accent-fill', cx: x + dx, cy: y + dy, r: 1.2 }))),
+  conv_in: (x, y) => svg('g', {}, ...[-2.4, 0, 2.4].flatMap((dx) => [-2.4, 0, 2.4].map((dy) =>
+    svg('rect', { class: 'i-accent-fill', x: x + dx - 0.8, y: y + dy - 0.8, width: 1.6, height: 1.6 })))), // 3 x 3 kernel
+  pool: (x, y) => line(`M${x} ${y - 3.2}V${y + 3.2}M${x - 2.4} ${y + 0.8}L${x} ${y + 3.2}L${x + 2.4} ${y + 0.8}`, 'i-accent'),
+  upsample: (x, y) => line(`M${x} ${y + 3.2}V${y - 3.2}M${x - 2.4} ${y - 0.8}L${x} ${y - 3.2}L${x + 2.4} ${y - 0.8}`, 'i-accent'),
+  concat: (x, y) => line(`M${x - 1.5} ${y - 3}V${y + 3}M${x + 1.5} ${y - 3}V${y + 3}`, 'i-accent'),
+  norm_out: (x, y) => line(`M${x - 3.2} ${y + 2}C${x - 1} ${y + 2.6} ${x} ${y + 1} ${x + 3.2} ${y - 3}`, 'i-accent'), // SiLU
+};
+MARKS.conv_out = MARKS.conv_in;
+
+/** A row of token squares; `text` of them (at the end) are text tokens; `ghost` draws those as outlines only. */
+function tokens(image, text = 0, ghost = false, y = 9) {
+  const n = image + text, size = Math.min(3.6, 20 / n - 0.8), pitch = size + 0.8, x0 = 11 - (n * pitch - 0.8) / 2;
+  return Array.from({ length: n }, (_, i) => svg('rect', {
+    class: i < image ? 'i-token' : ghost ? 'i-ghost' : 'i-token text', x: x0 + i * pitch, y, width: size, height: size, rx: 0.6 }));
+}
+
+const nodesIcon = () => [ // a small fully connected network
+  ...[[4, 5], [4, 11], [4, 17]].flatMap(([x, y]) => [[18, 8], [18, 14]].map(([u, v]) => line(`M${x} ${y}L${u} ${v}`, 'i-soft'))),
+  ...[[4, 5], [4, 11], [4, 17], [18, 8], [18, 14]].map(([cx, cy]) => svg('circle', { class: 'i-dot', cx, cy, r: 1.7 }))];
+
+/** Picture for a box of the given kind with output shape `out` (without the batch axis). */
+function icon(kind, out) {
+  if (MARKS[kind]) { const map = featureMap(out); return [...map.rects, MARKS[kind](map.cx, map.cy)]; }
+  switch (kind) {
+    case 'sinusoidal': return [line('M2 11C4.5 2 7 2 9.5 11S14.5 20 17 11S19.5 6 20 6'), line('M2 16C3.5 12 5 12 6.5 16S9.5 20 11 16S14 12 15.5 16S18.5 20 20 16', 'i-soft')];
+    case 'time_mlp': case 'mlp': return kind === 'mlp' ? [...tokens(5, 0, false, 15), ...nodesIcon().map((n) => (n.setAttribute('transform', 'translate(0 -5) scale(1 0.62)'), n))] : nodesIcon();
+    case 'label_emb': return [...[4, 9, 14].map((y, i) => svg('rect', { class: i === 1 ? 'i-token text' : 'i-fill', x: 3, y, width: 16, height: 4, rx: 0.8 }))];
+    case 'text_encoder': return [...tokens(0, 4, false, 13), line('M5 12C7 5 12 5 14 12M9.5 12C11 7 15.5 7 17 12', 'i-accent')];
+    case 'patchify': return Array.from({ length: 16 }, (_, i) => svg('rect', { class: 'i-token', x: 2.5 + 4.4 * (i % 4), y: 2.5 + 4.4 * Math.floor(i / 4), width: 3.6, height: 3.6, rx: 0.5 }));
+    case 'unpatchify': return [svg('rect', { class: 'i-fill', x: 3, y: 3, width: 16, height: 16, rx: 1 }), line('M7 3V19M11 3V19M15 3V19M3 7H19M3 11H19M3 15H19', 'i-soft')];
+    case 'patch_emb': return tokens(5);
+    case 'text_proj': return tokens(0, 3);
+    case 'joint': return tokens(4, 2);
+    case 'self_attn': return [...tokens(4, 0, false, 13), line('M5.5 12C7 5 11 5 12.5 12M9 12C10.5 7 15 7 16.5 12', 'i-accent')];
+    case 'slice': return tokens(4, 2, true);
+    case 'final': return [...tokens(5, 0, false, 4), line('M11 9.5V13M9 11.2L11 13.2L13 11.2', 'i-accent'), ...Array.from({ length: 5 }, (_, i) => svg('rect', { class: 'i-fill', x: 2.2 + 3.6 * i, y: 14.5, width: 3, height: 5 }))];
+    case 't': return [line('M3 11H19', 'i-soft'), svg('circle', { class: 'i-accent-fill', cx: 13, cy: 11, r: 2.4 })];
+    case 'label': return [svg('rect', { class: 'i-fill', x: 5, y: 4, width: 12, height: 14, rx: 2 }), svg('text', { class: 'i-text', x: 11, y: 15, 'text-anchor': 'middle' }, '3')];
+    case 'tokens': return [...[5, 12].map((y) => svg('rect', { class: 'i-fill', x: 2, y, width: 18, height: 5, rx: 1.5 })), line('M5 7.5H13M5 14.5H16', 'i-soft')];
+    case 'xt': case 'output': return [svg('rect', { class: 'i-fill', x: 3, y: 3, width: 16, height: 16, rx: 1 }),
+      svg('image', { class: `arch-thumb ${kind}`, x: 3, y: 3, width: 16, height: 16, preserveAspectRatio: 'none' })];
+    default: return [];
+  }
+}
+
 /** The drawing: wires below, boxes above. Coordinates are CSS pixels at the default font size. */
 class Diagram {
-  constructor() {
+  /** With `icons`, every box carries a picture at its left (see icon()); boxes must then be ICON wider. */
+  constructor(icons = false) {
+    this.icons = icons;
     this.wires = svg('g');
     this.nodes = svg('g');
     this.blocks = new Map(); // id -> block that can be selected
@@ -95,26 +171,30 @@ class Diagram {
     return Object.assign(node, { x, y, left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 });
   }
 
-  texts(x, y, name, out) {
-    return [svg('text', { class: 'arch-title', x, y: y - 2.5, 'text-anchor': 'middle' }, name),
-      svg('text', { class: 'arch-shape', x, y: y + 10.5, 'text-anchor': 'middle' }, out)];
+  /** Title and shape of a box of width w centred at (x, y), with the picture for `kind` if pictures are on. */
+  texts(x, y, w, kind, name, out) {
+    const pictured = this.icons && icon(kind, out).length > 0, cx = pictured ? x + ICON / 2 - 1 : x;
+    return [
+      pictured ? svg('g', { class: 'arch-icon', transform: `translate(${x - w / 2 + 6} ${y - 11 * ICON_SCALE}) scale(${ICON_SCALE})` }, ...icon(kind, out)) : '',
+      svg('text', { class: 'arch-title', x: cx, y: y - 2.5, 'text-anchor': 'middle' }, name),
+      svg('text', { class: 'arch-shape', x: cx, y: y + 10.5, 'text-anchor': 'middle' }, shape(out))];
   }
 
   /** A selectable block. `inputs` and `out` are shapes without the batch axis. */
   block(id, kind, x, y, w, name, out, inputs = null) {
     const element = svg('g', { class: 'arch-box', tabindex: 0, role: 'button', 'aria-pressed': 'false',
       'aria-label': `${name} ${shape(out)}`, 'data-id': id },
-    svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: 4 }), ...this.texts(x, y, name, shape(out)));
+    svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: 4 }), ...this.texts(x, y, w, kind, name, out));
     this.nodes.append(element);
     const node = this.place({ id, kind, name, out, inputs, element }, x, y, w, BOX);
     this.blocks.set(id, node);
     return node;
   }
 
-  /** An input or output of the network: not selectable. */
-  terminal(x, y, w, name, out) {
+  /** An input or output of the network: not selectable. `kind` selects its picture. */
+  terminal(x, y, w, name, out, kind = null) {
     this.nodes.append(svg('g', { class: 'arch-terminal' },
-      svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: BOX / 2 }), ...this.texts(x, y, name, shape(out))));
+      svg('rect', { x: x - w / 2, y: y - BOX / 2, width: w, height: BOX, rx: BOX / 2 }), ...this.texts(x, y, w, kind, name, out)));
     return this.place({ out }, x, y, w, BOX);
   }
 
@@ -162,7 +242,7 @@ class Diagram {
 /** t -> sinusoidal features -> MLP, as a column starting at row y(0). Returns the MLP block. */
 function timeColumn(d, x, y, w) {
   const { features, emb } = VERIFIED.time;
-  const t = d.terminal(x, y(0), w, 't', []);
+  const t = d.terminal(x, y(0), w, 't', [], 't');
   const sinusoidal = d.block('sinusoidal', 'sinusoidal', x, y(1), w, title('sinusoidal'), [features]);
   const mlp = d.block('time_mlp', 'time_mlp', x, y(2), w, 'MLP', [emb]);
   d.link(t, sinusoidal, { cond: true });
@@ -184,7 +264,7 @@ function conditioningAbove(d, g, hasLabel, to) {
   let x = g.xL;
   if (hasLabel) {
     x = g.xR;
-    const label = d.terminal(x, y(0), g.bw, title('label'), []);
+    const label = d.terminal(x, y(0), g.bw, title('label'), [], 'label');
     const table = d.block('label_emb', 'label_emb', x, y(1), g.bw, title('label_emb'), [VERIFIED.label.dim]);
     const plus = d.plus(x, y(2));
     d.link(label, table, { cond: true });
@@ -211,7 +291,7 @@ function conditioningBeside(d, g, hasLabel) {
   if (hasLabel) {
     const plus = d.plus(x, y(3));
     const table = d.block('label_emb', 'label_emb', x, y(4), w, title('label_emb'), [VERIFIED.label.dim]);
-    const label = d.terminal(x, y(5), w, title('label'), []);
+    const label = d.terminal(x, y(5), w, title('label'), [], 'label');
     d.link(mlp, plus, { cond: true });
     d.link(label, table, { cond: true });
     d.link(table, plus, { cond: true });
@@ -225,7 +305,7 @@ function conditioningBeside(d, g, hasLabel) {
 /** tokens -> text encoder at (x, y0) and (x, y1). Returns the encoder block. */
 function textColumn(d, x, y0, y1, w) {
   const { tokens, dim } = VERIFIED.text;
-  const input = d.terminal(x, y0, w, title('tokens'), [tokens]);
+  const input = d.terminal(x, y0, w, title('tokens'), [tokens], 'tokens');
   const encoder = d.block('text_encoder', 'text_encoder', x, y1, w, title('text_encoder'), [tokens, dim]);
   d.link(input, encoder, { cond: true });
   return encoder;
@@ -243,9 +323,9 @@ function unet(d, g, encoder) {
   const attn = (id, x, row, out, w = bw) => d.block(id, 'attnblock', x, y(row), w, 'AttnBlock', out);
 
   // Rows 0-2: input and output, the first and the last layers.
-  const left = [d.terminal(xL, y(0), bw, 'xₜ', VERIFIED.image),
+  const left = [d.terminal(xL, y(0), bw, 'xₜ', VERIFIED.image, 'xt'),
     d.block('conv_in', 'conv_in', xL, y(1), bw, 'conv_in', U.conv_in)];
-  const right = [d.terminal(xR, y(0), bw, title('output'), U.conv_out), // listed from the top down
+  const right = [d.terminal(xR, y(0), bw, title('output'), U.conv_out, 'output'), // listed from the top down
     d.block('conv_out', 'conv_out', xR, y(1), bw, 'conv_out', U.conv_out),
     d.block('norm_out', 'norm_out', xR, y(2), bw, 'GroupNorm, SiLU', U.norm_out)];
   const skips = [], embLeft = [], embRight = [], context = [];
@@ -270,7 +350,7 @@ function unet(d, g, encoder) {
   });
 
   // Bottleneck.
-  const gap = 12, mw = Math.min(110, (g.busR - g.busL - 26 - 2 * gap) / 3), step = Math.max(mw + gap, xc - xL);
+  const gap = 12, mw = Math.min(d.icons ? 150 : 110, (g.busR - g.busL - 26 - 2 * gap) / 3), step = Math.max(mw + gap, xc - xL);
   const mid = [res('mid.res1', xc - step, row, U.mid, mw), attn('mid.attn', xc, row, U.mid, mw),
     res('mid.res2', xc + step, row, U.mid, mw)];
 
@@ -318,7 +398,7 @@ function dit(d, g, text) {
   const add = (node) => { chain.push(node); y += PITCH; return node; };
   const xi = text ? g.xa : xm;
 
-  add(d.terminal(xi, y, bw, 'xₜ', VERIFIED.image));
+  add(d.terminal(xi, y, bw, 'xₜ', VERIFIED.image, 'xt'));
   add(d.block('patchify', 'patchify', xi, y, bw, 'patchify', D.patches));
   const tokens = add(d.block('patch_emb', 'patch_emb', xi, y, bw, title('patch_emb'), D.tokens));
   const sequence = text ? D.joint : D.tokens;
@@ -350,7 +430,7 @@ function dit(d, g, text) {
   if (text) add(d.block('slice', 'slice', xm, y, bw, title('slice'), D.tokens));
   const final = add(d.block('final', 'final', xm, y, bw, title('final'), D.out));
   add(d.block('unpatchify', 'unpatchify', xm, y, bw, 'unpatchify', VERIFIED.image));
-  add(d.terminal(xm, y, bw, title('output'), VERIFIED.image));
+  add(d.terminal(xm, y, bw, title('output'), VERIFIED.image, 'output'));
   for (let k = chain.indexOf(attention); k < chain.length; k++) d.link(chain[k - 1], chain[k], { x: xm });
 
   // emb: into both halves of every block and into the final layer.
@@ -360,22 +440,24 @@ function dit(d, g, text) {
 
 /** Build the drawing for one variant. Returns the Diagram; its groups go into an <svg>. */
 function build(arch, cond, wide) {
-  const d = new Diagram(), text = cond === 'text', hasLabel = cond === 'label';
+  const d = new Diagram(wide), text = cond === 'text', hasLabel = cond === 'label'; // pictures in the wide layout only
+  BOX = wide ? 44 : 30;
+  PITCH = wide ? 58 : 42;
   if (wide) {
     const top = arch === 'unet' ? 18 : 6, y = (row) => top + row * PITCH + BOX / 2;
-    const busX = 160, start = busX + 13;
-    conditioningBeside(d, { x: 74, bw: 140, y, busX }, hasLabel);
+    const busX = 204, start = busX + 13;
+    conditioningBeside(d, { x: 96, bw: 184, y, busX }, hasLabel);
     if (arch === 'unet') {
       d.dot(busX, y(3), true);
-      const bw = 140, middle = text ? 136 : 56;
+      const bw = 184, middle = text ? 150 : 100;
       const g = { xL: start + bw / 2, xc: start + bw + middle / 2, xR: start + 1.5 * bw + middle, bw, y,
         busL: busX, busR: start + 2 * bw + middle + 13, busTop: 7 };
       d.wire([[busX, g.busTop], [g.busR, g.busTop]], { cond: true, head: false });
-      unet(d, g, text ? textColumn(d, g.xc, y(0), y(1), 112) : null);
+      unet(d, g, text ? textColumn(d, g.xc, y(0), y(1), 142) : null);
     } else if (text) {
-      dit(d, { xa: start + 66, xm: start + 146, xb: start + 226, bw: 132, top, busX, busTop: y(3) }, true);
+      dit(d, { xa: start + 90, xm: start + 185, xb: start + 280, bw: 176, top, busX, busTop: y(3) }, true);
     } else {
-      dit(d, { xm: start + 24 + 75, bw: 150, top, busX, busTop: y(3) }, false);
+      dit(d, { xm: start + 24 + 97, bw: 194, top, busX, busTop: y(3) }, false);
     }
   } else {
     const g = { xL: 84, xc: 164, xR: 244, bw: 132, busL: 5, busR: 323, top: 4 };
@@ -463,6 +545,9 @@ export default {
       holder.replaceChildren(svg('svg', { class: 'arch-svg', role: 'group', 'aria-label': tr('demo.architecture.aria'),
         viewBox: `0 0 ${diagram.width} ${diagram.height}`, width: diagram.width * zoom, height: diagram.height * zoom },
       diagram.wires, diagram.nodes));
+      thumbnailURLs().then((urls) => { // the pictures of the noisy input and of the output
+        for (const image of holder.querySelectorAll('image.arch-thumb')) image.setAttribute('href', image.classList.contains('xt') ? urls.xt : urls.output);
+      }).catch((error) => console.error(error));
       const p = V.parameters[`${state.arch}_${state.cond}`];
       parameters.textContent = tr(`demo.architecture.params.${state.cond}`,
         { total: number(p.total), network: number(p.network ?? 0), encoder: number(p.encoder ?? 0) });
