@@ -115,6 +115,9 @@ main.course > .topic > p { max-width: 44rem; margin: 0.5rem 0; }
 .pipeline-drawing .block-title, .pipeline-drawing .block-sub { flex: none; }
 .pipeline-drawing .block { padding-bottom: 0.45cqw; }
 .pipeline-drawing .block.optional { border-style: dashed; }
+.pipeline-drawing .block.trainable { border: 2px solid var(--accent); }                 /* schematics: the parts that are added and trained */
+.pipeline-drawing .block.frozen { background: var(--bg); border-style: dotted; border-color: var(--ink-2); } /* schematics: weights kept as trained */
+.pipeline-drawing .glyph .glyph-text { font-size: 11px; font-weight: 600; fill: var(--accent); stroke: none; }
 .pipeline-drawing .block-title { font-size: 1.28cqw; font-weight: 600; line-height: 1.2; }
 .pipeline-drawing .block-sub { font-size: 1.14cqw; color: var(--ink-2); line-height: 1.2; }
 .pipeline-drawing .katex { font-size: 1em; }

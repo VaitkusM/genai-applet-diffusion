@@ -39,7 +39,10 @@ export const DEMOS = {
   'text-attention': () => import('./demos/text-attention.js'),
   'text-context': () => import('./demos/text-context.js'),
   'text-to-image': () => import('./demos/text-to-image.js'),
+  'condition-pairs': () => import('./demos/condition-pairs.js'),
+  'concat-input': () => import('./demos/concat-input.js'),
   'sketch': () => import('./demos/sketch.js'),
+  'diagram': () => import('./demos/diagram.js'),
   'sdedit': () => import('./demos/sdedit.js'),
   'inpaint': () => import('./demos/inpaint.js'),
 };

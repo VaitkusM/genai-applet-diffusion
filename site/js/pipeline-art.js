@@ -51,6 +51,11 @@ function ditGlyph(x = 0) {
     ...[23, 29, 35].map((dx) => svg('rect', { class: 'line', x: dx, y: 6, width: 3.6, height: 24, rx: 1.2 })));
 }
 
+/** The encoder half of a U-Net: feature maps that shrink. 44 wide. `cls` is the fill class of the bars. */
+function encoderGlyph(cls) {
+  return svg('g', {}, ...[26, 20, 14, 9].map((h, i) => svg('rect', { class: cls, x: 4 + 10 * i, y: 33 - h, width: 6, height: h, rx: 1 })));
+}
+
 /** Both architectures side by side. */
 const networkGlyph = () => glyph(92, unetGlyph(0), ditGlyph(50));
 
@@ -102,7 +107,7 @@ const ART = {
   init: (a) => row(thumb(a.eps2)),
   label: (a) => row(chip(String(a.label), 'big')),
   text: (a) => row(...a.words.map((word) => chip(word))),
-  image: (a) => row(a.sketch),
+  image: (a) => row(a.sketch()),
   network2: () => el('div', { class: 'art-row wide' },
     el('span', { class: 'art-pair' }, networkGlyph(), mathSpan('$c$')),
     el('span', { class: 'art-pair' }, networkGlyph(), mathSpan('$\\varnothing$'))),
@@ -117,6 +122,22 @@ const ART = {
   step: (a) => row(thumb(a.xt(0.6)), sign('→'), thumb(a.xt(0.35))),
   output: (a) => row(thumb(a.x0)),
   inpaint: (a) => row(thumb(a.masked), sign('→'), thumb(a.x0)),
+  // ---- schematics: ControlNet
+  cn_cond: (a) => row(a.sketch()),
+  cn_copy: () => glyph(44, encoderGlyph('accent-fill')),
+  cn_zero: () => glyph(60, svg('rect', { class: 'accent', x: 20, y: 8, width: 20, height: 20, rx: 2 }), svg('text', { class: 'glyph-text', x: 30, y: 22.5, 'text-anchor': 'middle' }, '0')),
+  cn_xt: (a) => row(thumb(a.xt(0.6))),
+  cn_enc: () => glyph(44, encoderGlyph('fill')),
+  cn_dec: () => glyph(44, svg('g', { transform: 'translate(44 0) scale(-1 1)' }, encoderGlyph('fill'))),
+  cn_out: (a) => row(thumb(a.v)),
+  // ---- schematics: an image as a prompt
+  ip_ref: (a) => row(thumb(a.examples[1])),
+  ip_enc: () => glyph(60, ditGlyph(10)),
+  ip_proj: () => glyph(60, ...[0, 1, 2, 3].map((k) => svg('rect', { class: 'accent-fill', x: 14 + 8.5 * k, y: 14, width: 6.5, height: 6.5, rx: 1 }))),
+  ip_text: (a) => row(...a.words.map((word) => chip(word))),
+  ip_xt: (a) => row(thumb(a.xt(0.6))),
+  ip_net: () => networkGlyph(),
+  ip_out: (a) => row(thumb(a.v)),
 };
 
 let assets = null;
@@ -126,10 +147,12 @@ function loadAssets() {
     const x0 = samples.images[EXAMPLE], eps = rng.normals(PIXELS), eps2 = rng.normals(PIXELS);
     const masked = Float32Array.from(x0);
     for (let c = 0; c < 3; c++) masked.fill(0, c * SIZE * SIZE + (SIZE / 2) * SIZE, (c + 1) * SIZE * SIZE); // lower half unknown
-    const sketch = imageCanvas();
-    const ctx = sketch.getContext('2d');
-    ctx.fillStyle = '#191919';
-    samples.sketches[EXAMPLE].forEach((on, i) => { if (on) ctx.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); });
+    const sketch = () => { // a new canvas on every call: an element can only be in one place
+      const canvas = imageCanvas(), ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#191919';
+      samples.sketches[EXAMPLE].forEach((on, i) => { if (on) ctx.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); });
+      return canvas;
+    };
     const words = samples.captions[EXAMPLE].split(' ').filter((w) => !['a', 'on', 'background', 'thin', 'thick'].includes(w)).slice(0, 2);
     return {
       x0, eps, eps2, masked, sketch, words,

@@ -1,10 +1,28 @@
 <h2>Kondicionálás képpel</h2>
-<p>Egy kép többféleképpen szolgálhat feltételként, attól függően, hogy milyen viszonyban áll a kimenettel.</p>
-<h3>Térben illeszkedő feltételek: összefűzés</h3>
+<p>Egy kép többféleképpen szolgálhat feltételként. Két kérdés alapján rendezhetők. Megfelelnek-e a feltétel képpontjai a kimenet képpontjainak, mint egy vázlat, egy maszk vagy egy kis felbontású változat esetében, vagy a kép csak laza referencia egy szereplőhöz, tárgyhoz vagy stílushoz? És a modellt a feltétellel együtt tanítjuk-e, vagy egy betanított modellt használunk változatlanul?</p>
+<table class="plain">
+  <tr><th>Megoldás</th><th>Feltétel</th><th>Mit tanítunk</th><th>Példák</th></tr>
+  <tr><td>további bemeneti csatornák</td><td>a kimenethez illeszkedik</td><td>a teljes modellt</td><td>képkitöltő és szuperfelbontó modellek, utasítás alapján szerkesztő modellek; az oldal vázlatmodellje</td></tr>
+  <tr><td>adapter egy befagyasztott modell mellett</td><td>a kimenethez illeszkedik</td><td>az adaptert</td><td>ControlNet</td></tr>
+  <tr><td>figyelemmel olvasott képtokenek</td><td>referencia</td><td>az adaptert</td><td>IP-Adapter</td></tr>
+  <tr><td>indulás zajosított képből</td><td>a kimenethez illeszkedik</td><td>semmit</td><td>SDEdit, lásd: <a href="#init">Kezdőállapot</a></td></tr>
+  <tr><td>az ismert rész felülírása</td><td>a kimenethez illeszkedik</td><td>semmit</td><td>lásd: <a href="#inpaint">Képkitöltés</a></td></tr>
+</table>
+<h3>1. Tanítópárok</h3>
+<p>A képi feltételt használó modellt olyan $(x_0, c)$ párokon tanítjuk, amelyekben a feltételt magából a képből számítjuk ki, így nincs szükség annotációra: vázlatmodellnél ez a számjegy vonalának maszkja, szuperfelbontásnál a lekicsinyített másolat, képkitöltésnél a kép egy eltávolított résszel, élekből képet előállító modellnél az éltérkép. A veszteség és a tanítóciklus változatlan. Ezek közül az oldalon csak a vázlatmodellt tanítottuk be; a többi feltétel adatként szerepel.</p>
+<gd-demo name="condition-pairs"></gd-demo>
+<gd-code snippet="render"></gd-code>
+<h3>2. További bemeneti csatornák</h3>
 <p>Ha a feltétel a kimenettel azonos méretű kép, amelynek képpontjai megfelelnek a kimenet képpontjainak (vázlat, él- vagy mélységtérkép, kis felbontású változat, részben kimaszkolt kép), akkor további bemeneti csatornákként hozzáfűzhető $x_t$-hez. A hálózatban semmi más nem változik.</p>
 <gd-code snippet="image_conditioned"></gd-code>
+<p>Az első konvolúciónak ekkor $3 + 1$ bemeneti csatornához vannak súlyai, és minden általa számolt jellemző a zajos képet és a feltételt ugyanabban a pozícióban keveri. Nagy zajnál az $x_t$ csatornái szinte semmilyen információt nem hordoznak, a hálózatnak csak a feltétel áll rendelkezésére; kis zajnál a feltétel csupán megerősíti azt, ami már látható.</p>
+<gd-demo name="concat-input"></gd-demo>
 <p>A demó modellje negyedik bemeneti csatornaként az egyes számjegyek vonalának maszkját kapta a tanítás során. A feltétel a színeket nem határozza meg, ezért más zajból más színek adódnak. Az irányítás (lásd: <a href="#guidance">Irányítás</a>) itt is alkalmazható; az üres feltétel a csupa nullából álló kép.</p>
 <gd-demo name="sketch"></gd-demo>
-<p class="note">Ugyanezt a megoldást használják a képkitöltő (inpainting) modellek (bemenet: a maszkolt kép és a maszk), a szuperfelbontó modellek (a felnagyított kis felbontású kép) és az utasítás alapján szerkesztő modellek (a szerkesztendő kép). A ControlNet egy már betanított modellhez ad hozzá ilyen feltételt: a modell kódolójának egy tanítható másolata dolgozza fel a feltételt, és jellemzőtérképeit hozzáadja a befagyasztott modell jellemzőtérképeihez (Zhang és mtsai., 2023).</p>
-<h3>Képek promptként</h3>
-<p>Ha a feltétel térben nem illeszkedik a kimenethez, például egy szereplőt, tárgyat vagy stílust megadó referenciakép, akkor a szöveghez hasonlóan kezelhető: egy képkódoló tokenek sorozatává alakítja, amelyet a hálózat keresztfigyelemmel olvas (IP-Adapter; Ye és mtsai., 2023), vagy a transzformer sorozatába fűzött további tokenekként kap meg.</p>
+<p class="note">Ugyanezt a megoldást használják a képkitöltő (inpainting) modellek (bemenet: a maszkolt kép és a maszk), a szuperfelbontó modellek (a felnagyított kis felbontású kép) és az utasítás alapján szerkesztő modellek (a szerkesztendő kép).</p>
+<h3>3. Feltétel hozzáadása egy betanított modellhez</h3>
+<p>Egy nagy modellt minden feltételtípushoz újratanítani költséges. A ControlNet (Zhang és mtsai., 2023) a betanított hálózatot befagyasztja, és a kódolójának egy tanítható másolatát adja hozzá. A másolat a feltételt $x_t$-vel együtt kapja meg, jellemzőtérképei pedig olyan 1×1-es konvolúciókon keresztül adódnak hozzá a befagyasztott hálózat átkötéseihez, amelyek súlyai nulláról indulnak. A tanítás kezdetén a hozzáadott tagok értéke nulla, a modell pontosan úgy viselkedik, mint előtte; a feltétel hatása fokozatosan nő, anélkül hogy megzavarná, amit a modell megtanult.</p>
+<gd-demo name="diagram" diagram="controlnet" heading="demo.diagram.controlnet"></gd-demo>
+<h3>4. Képek promptként</h3>
+<p>Ha a feltétel nem illeszkedik a kimenethez, például egy szereplőt, tárgyat vagy stílust megadó referenciakép, akkor a képpontok között nincs megfeleltetés, és az összefűzésnek nincs értelme. A képet ilyenkor a szöveghez hasonlóan kezeljük: egy képkódoló, többnyire egy befagyasztott CLIP, tokenek sorozatává alakítja, a hálózat pedig figyelemmel olvassa őket. Az IP-Adapter (Ye és mtsai., 2023) a szövegtokenekre irányuló minden keresztfigyelem mellé egy második, a képtokenekre irányuló keresztfigyelmet helyez, és csak ezeket az új rétegeket, valamint egy kis vetítést tanít. Egyes transzformermodellek ehelyett a referenciakép tokenjeit a saját sorozatukhoz fűzik, ahogyan a közös figyelem teszi a szöveggel (lásd: <a href="#text">Kondicionálás szöveggel</a>).</p>
+<gd-demo name="diagram" diagram="imageprompt" heading="demo.diagram.imageprompt"></gd-demo>

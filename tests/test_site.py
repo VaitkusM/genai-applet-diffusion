@@ -128,7 +128,7 @@ def test_links_between_topics_resolve():
 def test_course_page_with_all_topics_loads(browser, server, lang):
     page, problems = open_page(browser, f"{server}/site/index.html?lang={lang}&view=all", "html[data-ready]")
     assert page.locator("#panel > section.topic").count() == len(TOPICS)
-    assert page.locator(".pipeline-drawing .block").count() == 19
+    assert page.locator("#pipelines .pipeline-drawing .block").count() == 19
     assert page.locator(".katex").count() > 80
     assert page.locator(".katex-error").count() == 0
     assert page.locator("gd-code").count() == page.locator("gd-code pre").count() > 20  # every listing rendered

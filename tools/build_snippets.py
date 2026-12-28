@@ -12,6 +12,7 @@ code that the tests run and that trained the shipped models.
 import json
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +31,8 @@ def extract():
             elif END.match(line):
                 assert name is not None, f"{path}:{number}: no open snippet"
                 assert name not in snippets, f"{path}:{number}: duplicate snippet {name}"
-                snippets[name] = dict(file=str(path.relative_to(ROOT)), line=first, code="\n".join(lines).strip("\n"))
+                snippets[name] = dict(file=str(path.relative_to(ROOT)), line=first,
+                                      code=textwrap.dedent("\n".join(lines)).strip("\n"))  # methods are shown unindented
                 name = None
             elif name is not None:
                 lines.append(line)

@@ -115,6 +115,7 @@ class ColouredMNIST:
         thick = rand(2).bool()
         return index, label, colour, background, thick
 
+    # [snippet:render]
     def render(self, index, colour, background, thick, generator=None):
         """Compose images in [-1, 1], shape (n, 3, 32, 32), and the stroke masks (n, 1, 32, 32)."""
         stroke = self.digits[index]
@@ -125,6 +126,7 @@ class ColouredMNIST:
         bg = (self.palette[background] + jitter()).clamp(0, 1)[:, :, None, None]
         image = stroke * fg + (1 - stroke) * bg
         return 2 * image - 1, (stroke > 0.5).float()
+    # [/snippet]
 
     def batch(self, n, generator=None):
         """A dict with image, label, caption tokens, sketch (stroke mask) and attributes."""

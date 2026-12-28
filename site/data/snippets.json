@@ -4,6 +4,11 @@
   "line": 74,
   "code": "def caption(digit, colour, background, thick, generator=None):\n    \"\"\"A caption for one image. Parts are omitted at random, so that the model\n    also learns from partial descriptions such as \"blue seven\" or \"a digit\".\"\"\"\n    keep = lambda p: torch.rand((), generator=generator).item() < p\n    words = []\n    if keep(0.7):\n        words.append(\"a\")\n    if keep(0.5):\n        words.append(\"thick\" if thick else \"thin\")\n    if keep(0.7):\n        words.append(COLOURS[colour])\n    words.append(DIGITS[digit] if keep(0.85) else \"digit\")\n    if keep(0.6):\n        words += [\"on\", \"a\", COLOURS[background], \"background\"]\n    return \" \".join(words)"
  },
+ "render": {
+  "file": "diffusion/data.py",
+  "line": 119,
+  "code": "def render(self, index, colour, background, thick, generator=None):\n    \"\"\"Compose images in [-1, 1], shape (n, 3, 32, 32), and the stroke masks (n, 1, 32, 32).\"\"\"\n    stroke = self.digits[index]\n    dilated = F.max_pool2d(stroke, 3, stride=1, padding=1)\n    stroke = torch.where(thick[:, None, None, None], dilated, stroke)\n    jitter = lambda: 0.04 * torch.randn(len(index), 3, generator=generator).to(self.device)\n    fg = (self.palette[colour] + jitter()).clamp(0, 1)[:, :, None, None]\n    bg = (self.palette[background] + jitter()).clamp(0, 1)[:, :, None, None]\n    image = stroke * fg + (1 - stroke) * bg\n    return 2 * image - 1, (stroke > 0.5).float()"
+ },
  "attention": {
   "file": "diffusion/models/attention.py",
   "line": 8,

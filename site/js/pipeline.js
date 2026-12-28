@@ -77,6 +77,49 @@ export const PIPELINES = {
       { points: [[400, 345], [178, 345], [178, 202]], label: 's \\to t', at: [290, 335], junction: true },
     ],
   },
+  // Schematics of two mechanisms that this page explains but does not train (image-cond topic).
+  // 'frozen' blocks keep their trained weights; 'trainable' blocks are the added parts.
+  controlnet: {
+    height: 300,
+    blocks: [
+      { id: 'cn_cond', kind: 'terminal', x: 20, y: 14, w: 130, h: 96 },
+      { id: 'cn_copy', kind: 'trainable', x: 215, y: 14, w: 230, h: 96 },
+      { id: 'cn_zero', kind: 'trainable', x: 500, y: 14, w: 190, h: 96 },
+      { id: 'cn_xt', kind: 'terminal', x: 20, y: 186, w: 130, h: 100 },
+      { id: 'cn_enc', kind: 'frozen', x: 215, y: 186, w: 230, h: 100 },
+      { id: 'cn_dec', kind: 'frozen', x: 570, y: 186, w: 230, h: 100 },
+      { id: 'cn_out', kind: 'terminal', x: 860, y: 186, w: 125, h: 100 },
+    ],
+    wires: [
+      { points: [[150, 62], [215, 62]], label: 'c', at: [182, 52] },
+      { points: [[445, 62], [500, 62]] },
+      { points: [[595, 110], [595, 148], [685, 148], [685, 186]], label: '+', at: [640, 138] },
+      { points: [[150, 236], [215, 236]], label: 'x_t', at: [182, 226] },
+      { points: [[85, 186], [85, 148], [330, 148], [330, 110]], label: 'x_t', at: [200, 138] },
+      { points: [[445, 236], [570, 236]] },
+      { points: [[800, 236], [860, 236]] },
+    ],
+  },
+  imageprompt: {
+    height: 300,
+    blocks: [
+      { id: 'ip_ref', kind: 'terminal', x: 20, y: 14, w: 130, h: 96 },
+      { id: 'ip_enc', kind: 'frozen', x: 200, y: 14, w: 200, h: 96 },
+      { id: 'ip_proj', kind: 'trainable', x: 450, y: 14, w: 170, h: 96 },
+      { id: 'ip_text', kind: 'terminal', x: 670, y: 14, w: 150, h: 96 },
+      { id: 'ip_xt', kind: 'terminal', x: 20, y: 186, w: 130, h: 100 },
+      { id: 'ip_net', kind: 'frozen', x: 300, y: 186, w: 490, h: 100 },
+      { id: 'ip_out', kind: 'terminal', x: 860, y: 186, w: 125, h: 100 },
+    ],
+    wires: [
+      { points: [[150, 62], [200, 62]] },
+      { points: [[400, 62], [450, 62]] },
+      { points: [[535, 110], [535, 186]] },
+      { points: [[745, 110], [745, 186]] },
+      { points: [[150, 236], [300, 236]], label: 'x_t', at: [225, 226] },
+      { points: [[790, 236], [860, 236]] },
+    ],
+  },
 };
 
 function svg(tag, attrs = {}, ...children) {
