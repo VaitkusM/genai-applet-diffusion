@@ -3,7 +3,7 @@
 <p>The diagram shows both architectures with the tensor shapes of the models on this page. Selecting a block shows what it does and its code.</p>
 <gd-demo name="architecture"></gd-demo>
 <h3>Building blocks: fully connected layers</h3>
-<p>A linear layer computes $y = Wx + b$: every output is a weighted sum of all inputs. A multilayer perceptron (MLP) alternates linear layers with a nonlinearity that is applied to each number separately, such as $\mathrm{SiLU}(z) = z / (1 + e^{-z})$. Without the nonlinearity the layers would collapse into one linear map. In the models on this page MLPs process vectors without spatial structure: the embedding of the time and, inside every transformer block, each token separately.</p>
+<p>A linear layer computes $y = Wx + b$: every output is a weighted sum of all inputs. A multilayer perceptron (MLP) alternates linear layers with a nonlinearity that is applied to each number separately, such as $\mathrm{SiLU}(z) = z / (1 + e^{-z})$. Without the nonlinearity the layers would collapse into one linear map. In the models on this page MLPs process vectors without spatial structure: the embedding of the time and, inside every transformer block, each token separately. The listing is the MLP of the transformer blocks; it uses GELU, a smooth nonlinearity of similar shape.</p>
 <gd-demo name="mlp-block"></gd-demo>
 <gd-code snippet="feedforward"></gd-code>
 <h3>Building blocks: convolution</h3>
@@ -22,7 +22,7 @@
 <gd-demo name="norm-block"></gd-demo>
 <gd-code snippet="layer_norm"></gd-code>
 <h3>Time embedding</h3>
-<p>Both receive $t$ as a vector. The scalar is expanded into sines and cosines at geometrically spaced frequencies, as in the positional encoding of transformers, and passed through a small MLP. A class label, if present, is embedded and added to this vector.</p>
+<p>Both architectures receive $t$ as a vector. The scalar is expanded into sines and cosines at geometrically spaced frequencies, as in the positional encoding of transformers, and passed through a small MLP. A class label, if present, is embedded and added to this vector.</p>
 <gd-code snippet="timestep_embedding"></gd-code>
 <gd-demo name="time-embedding"></gd-demo>
 <h3>U-Net</h3>

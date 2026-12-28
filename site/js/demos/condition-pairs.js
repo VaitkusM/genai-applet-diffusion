@@ -12,7 +12,7 @@ const at = (image, c, x, y) => image[c * plane + Math.min(SIZE - 1, Math.max(0, 
 
 // Each kind maps (image, sketch) to the condition, as a 3 x 32 x 32 image in [-1, 1] for display.
 const KINDS = {
-  sketch: (image, sketch) => Float32Array.from({ length: 3 * plane }, (_, i) => 1 - 2 * sketch[i % plane]),
+  sketch: (image, sketch) => Float32Array.from({ length: 3 * plane }, (_, i) => 2 * sketch[i % plane] - 1), // as the network receives it: 1 on the stroke
   lowres: (image) => { // average over 4 x 4 blocks, shown at the original size
     const out = new Float32Array(3 * plane);
     for (let c = 0; c < 3; c++) for (let by = 0; by < SIZE; by += 4) for (let bx = 0; bx < SIZE; bx += 4) {
@@ -31,7 +31,7 @@ const KINDS = {
     const out = new Float32Array(3 * plane);
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       const gx = gray(x + 1, y) - gray(x - 1, y), gy = gray(x, y + 1) - gray(x, y - 1);
-      const v = 1 - 2 * Math.min(1, 1.5 * Math.hypot(gx, gy));
+      const v = 2 * Math.min(1, 1.5 * Math.hypot(gx, gy)) - 1;
       for (let c = 0; c < 3; c++) out[c * plane + y * SIZE + x] = v;
     }
     return out;

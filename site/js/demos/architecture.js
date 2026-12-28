@@ -704,7 +704,7 @@ export default {
     function legendEntries() {
       const text = state.cond === 'text', unet = state.arch === 'unet';
       legendRow.replaceChildren(...[
-        ['', 'main', true], ['cond', 'cond', true], ['cond context', 'context', text],
+        ['', 'main', true], ['cond', text ? 'cond-time' : 'cond', true], ['cond context', 'context', text],
         ['skip', 'skip', unet], ['residual', 'residual', state.arch === 'dit' || state.wide],
       ].filter(([, , shown]) => shown).map(([cls, key]) => el('span', {}, sample(cls), tr(`demo.architecture.legend.${key}`))));
     }

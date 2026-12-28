@@ -46,7 +46,7 @@ export default {
       });
       table.style.gridTemplateColumns = `auto repeat(${L}, minmax(0, 1fr))`;
       table.replaceChildren(...cells);
-      status.textContent = `${tr(`demo.text-context.status.${state.stage}`)}    ${same.join('    ')}`;
+      status.textContent = `${tr(`demo.text-context.status.${state.stage}`)}    ${[...new Set(same)].join('    ')}`;
     }
 
     const encode = latestOnly(() => encodePrompts([inputA.value, inputB.value]));
