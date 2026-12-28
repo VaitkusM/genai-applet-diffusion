@@ -9,4 +9,4 @@
 <p>Early steps have a blurry $\hat x_0$, the mean over many plausible images, and decide coarse structure. Late steps add detail.</p>
 <p>The demo runs the samplers described under <a href="#step">Sampling step</a> on images. The upper row is the state $x_t$, the lower row the estimate $\hat x_0$ computed from it.</p>
 <gd-demo name="sampling-image"></gd-demo>
-<p class="note">A model that predicts $\eps$ cannot take its first step at $t = 1$, where $\hat x_0$ is undefined. The code starts such models at $t = 0.99$; DDPM implementations do the equivalent by ending the forward process slightly before pure noise.</p>
+<p class="note">A model that predicts $\eps$ cannot take its first step at $t = 1$, where $\hat x_0$ is undefined. The code starts such models at $t = 0.98$: close to $t = 1$ the division by $\alpha_t$ amplifies the error of $\hat\eps$ (64 times at $t = 0.99$ with the cosine schedule), and the samples of the image model get measurably worse. DDPM implementations do the equivalent by ending the forward process slightly before pure noise.</p>

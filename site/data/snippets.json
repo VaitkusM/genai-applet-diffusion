@@ -131,32 +131,32 @@
  },
  "guided": {
   "file": "diffusion/samplers.py",
-  "line": 19,
+  "line": 21,
   "code": "def guided(model, x, t, cond=None, null=None, guidance=1.0):\n    \"\"\"Network prediction with classifier-free guidance.\n\n    guidance = 0 is the unconditional model, 1 the conditional model, and\n    values above 1 extrapolate from the unconditional prediction past the\n    conditional one.\n    \"\"\"\n    if cond is None or guidance == 1.0:\n        return model(x, t, cond)\n    pred_cond = model(x, t, cond)\n    pred_null = model(x, t, torch.full_like(cond, null))\n    return pred_null + guidance * (pred_cond - pred_null)"
  },
  "step": {
   "file": "diffusion/samplers.py",
-  "line": 35,
+  "line": 37,
   "code": "def step(schedule, x0, eps, t, s, eta=0.0):\n    \"\"\"Move from time t to an earlier time s, given estimates of x_0 and eps at t.\n\n    eta = 0 re-noises the x_0 estimate with the *same* eps, to the lower\n    level s: x_s = alpha_s x_0 + sigma_s eps. This is the DDIM step. It is\n    deterministic, and for the linear schedule it is exactly an Euler step\n    x_s = x_t + (s - t) v of the ODE dx/dt = v.\n\n    eta = 1 replaces a fraction of eps by fresh noise: the fraction of the\n    noise in x_t that the forward process added between s and t. This\n    samples the posterior q(x_s | x_t, x_0), the DDPM (ancestral) step.\n    \"\"\"\n    alpha_t, sigma_t = coefficients(schedule, t, x0)\n    alpha_s, sigma_s = coefficients(schedule, s, x0)\n    # Standard deviation of the fresh noise; zero when s = 0.\n    ratio = (alpha_t * sigma_s) / (alpha_s * sigma_t)\n    tau = eta * sigma_s * torch.sqrt((1 - ratio**2).clamp(min=0))\n    noise = torch.randn_like(x0)\n    return alpha_s * x0 + torch.sqrt((sigma_s**2 - tau**2).clamp(min=0)) * eps + tau * noise"
  },
  "sample": {
   "file": "diffusion/samplers.py",
-  "line": 58,
+  "line": 60,
   "code": "@torch.no_grad()\ndef sample(model, schedule, pred_type, x, steps=50, cond=None, null=None,\n           guidance=1.0, eta=0.0, t_start=None):\n    \"\"\"Generate samples from x ~ N(0, I) with `steps` network evaluations\n    (twice as many with guidance).\"\"\"\n    t_start = T_START[pred_type] if t_start is None else t_start\n    times = torch.linspace(t_start, 0, steps + 1, device=x.device, dtype=x.dtype)\n    for t, s in zip(times[:-1], times[1:]):\n        t, s = t.expand(x.shape[0]), s.expand(x.shape[0])\n        pred = guided(model, x, t, cond, null, guidance)\n        x0, eps = to_x0_eps(schedule, pred_type, pred, x, t)\n        x = step(schedule, x0, eps, t, s, eta)\n    return x"
  },
  "sample_heun": {
   "file": "diffusion/samplers.py",
-  "line": 75,
+  "line": 77,
   "code": "@torch.no_grad()\ndef sample_heun(model, schedule, pred_type, x, steps=25, cond=None, null=None,\n                guidance=1.0, t_start=None):\n    \"\"\"Heun's second-order method on the ODE dx/dt = v(x, t).\n\n    Each step costs two network evaluations (the last one costs one), so\n    compare it with `sample` at twice the number of steps.\n    \"\"\"\n    t_start = T_START[pred_type] if t_start is None else t_start\n    times = torch.linspace(t_start, 0, steps + 1, device=x.device, dtype=x.dtype)\n    for t, s in zip(times[:-1], times[1:]):\n        dt = s - t\n        t, s = t.expand(x.shape[0]), s.expand(x.shape[0])\n        pred = guided(model, x, t, cond, null, guidance)\n        if s[0] > 0:  # Euler step, then average the slopes at both ends\n            v = to_velocity(schedule, pred_type, pred, x, t)\n            x_euler = x + dt * v\n            pred_s = guided(model, x_euler, s, cond, null, guidance)\n            x = x + dt * 0.5 * (v + to_velocity(schedule, pred_type, pred_s, x_euler, s))\n        else:  # the velocity may be singular at t = 0: finish with the step of `sample`\n            x0, eps = to_x0_eps(schedule, pred_type, pred, x, t)\n            x = step(schedule, x0, eps, t, s)\n    return x"
  },
  "sdedit": {
   "file": "diffusion/samplers.py",
-  "line": 102,
+  "line": 104,
   "code": "@torch.no_grad()\ndef sdedit(model, schedule, pred_type, image, strength, steps=50, **kwargs):\n    \"\"\"Image-to-image without retraining (SDEdit): noise a given image to\n    t = strength, then sample from there. Small strength keeps the image,\n    strength 1 ignores it. Requires 0 < strength <= 1. `steps` counts the\n    steps of the full trajectory; only the part below `strength` is run.\"\"\"\n    t_start = min(strength, T_START[pred_type])\n    t = torch.full((image.shape[0],), t_start, device=image.device, dtype=image.dtype)\n    x = add_noise(schedule, image, torch.randn_like(image), t)\n    steps = max(1, int(steps * strength + 0.5))\n    return sample(model, schedule, pred_type, x, steps, t_start=t_start, **kwargs)"
  },
  "inpaint": {
   "file": "diffusion/samplers.py",
-  "line": 117,
+  "line": 119,
   "code": "@torch.no_grad()\ndef inpaint(model, schedule, pred_type, image, mask, steps=50, cond=None, null=None,\n            guidance=1.0, eta=1.0):\n    \"\"\"Inpainting without retraining: generate where mask = 1, keep `image`\n    where mask = 0. After every step the known region is overwritten with\n    the given image, noised to the current level.\"\"\"\n    t_start = T_START[pred_type]\n    times = torch.linspace(t_start, 0, steps + 1, device=image.device, dtype=image.dtype)\n    x = torch.randn_like(image)\n    for t, s in zip(times[:-1], times[1:]):\n        t, s = t.expand(x.shape[0]), s.expand(x.shape[0])\n        pred = guided(model, x, t, cond, null, guidance)\n        x0, eps = to_x0_eps(schedule, pred_type, pred, x, t)\n        x = step(schedule, x0, eps, t, s, eta)\n        known = add_noise(schedule, image, torch.randn_like(image), s)\n        x = mask * x + (1 - mask) * known\n    return x"
  },
  "sample_time": {

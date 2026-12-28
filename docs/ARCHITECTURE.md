@@ -37,6 +37,7 @@ One forward process for everything: `x_t = alpha_t x_0 + sigma_t eps`, `t ∈ [0
 | `models/dit.py` | `patchify`, `DiTBlock` (AdaLN-Zero), `DiT` (text by cross- or joint attention) |
 | `models/text_encoder.py` | vocabulary, `tokenize`, `TextEncoder`, `TextConditioned` |
 | `models/mlp.py` | the 2D model |
+| `models/basics.py` | reference implementations shown in the building-block sections (`conv2d`, `layer_norm`, `adaptive_layer_norm`); not used by the models |
 | `data.py` | 2D datasets; `ColouredMNIST` with captions and held-out combinations |
 | `configs.py` | the six shipped image models and how to build them |
 
@@ -47,7 +48,8 @@ No framework and no build step: ES modules, one stylesheet, two custom elements.
 | Path | Role |
 |---|---|
 | `index.html`, `js/main.js` | course page: the two block diagrams, the navigation bar and the panel; loads `content/<lang>/<topic>.html` when a block is selected and keeps visited panels (hidden) so that demos keep their state |
-| `js/pipeline.js` | the diagrams as data (`PIPELINES`: blocks with positions and topics, wires as point lists) and their rendering |
+| `js/pipeline.js` | the diagrams as data (`PIPELINES`: blocks with positions and topics, wires as point lists) and their rendering. Besides the two page diagrams it holds the schematics shown inside topics by the `diagram` demo (`controlnet`, `imageprompt`) |
+| `js/pipeline-art.js` | the picture inside each block (`ART`, keyed by block id): dataset thumbnails and small SVG glyphs |
 | `js/math.js` | KaTeX with the page's macros |
 | `embed.html`, `js/embed.js` | one demo, for iframes; reports its height with `postMessage` |
 | `gallery.html`, `js/gallery.js` | all demos with options and embed code |
@@ -67,7 +69,7 @@ In the browser a model is a function `model(x, t, cond)` on flat `Float32Array`s
 
 ## How to …
 
-**Add or move a block.** Blocks are entries of `PIPELINES` in `js/pipeline.js`: an id, a position in a 1000-unit-wide drawing, and the topic it opens. Add the strings `block.<id>` and `block.<id>.sub` (TeX between `$…$`) in both languages. Several blocks can open the same topic.
+**Add or move a block.** Blocks are entries of `PIPELINES` in `js/pipeline.js`: an id, a position in a 1000-unit-wide drawing, and the topic it opens. Add the strings `block.<id>` and `block.<id>.sub` (TeX between `$…$`) in both languages. Several blocks can open the same topic. The picture of a block is the entry with the same id in `ART` in `js/pipeline-art.js`. A schematic inside a topic is another entry of `PIPELINES` whose blocks have no topic, placed with `<gd-demo name="diagram" diagram="<name>">`.
 
 **Add a topic.** Add its id to `TOPICS` in `js/main.js` (the order is the reading order of the navigation bar and of `?view=all`), write `content/en/<id>.html` and `content/hu/<id>.html` (start with an `<h2>`; then text, `<gd-demo>`, `<gd-code>`), add `topic.<id>` to both string files, and point a block at it. Refer to other topics with `<a href="#id">`; do not write "the previous section", since topics are read in any order.
 

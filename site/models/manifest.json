@@ -56,6 +56,17 @@
    "null": 10,
    "parameters": 2025219
   },
+  "unet_label_vp": {
+   "arch": "unet",
+   "cond": "label",
+   "schedule": "cosine",
+   "pred_type": "eps",
+   "files": {
+    "network": "unet_label_vp.onnx"
+   },
+   "null": 10,
+   "parameters": 2025219
+  },
   "dit_label": {
    "arch": "dit",
    "cond": "label",

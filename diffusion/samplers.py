@@ -11,8 +11,10 @@ import torch
 from .paths import add_noise, coefficients, to_velocity, to_x0_eps
 
 # Sampling starts at t = 1, except for eps-prediction: there x_0 is recovered
-# as (x_t - sigma eps) / alpha, which is undefined at alpha_1 = 0.
-T_START = {"v": 1.0, "x0": 1.0, "eps": 0.99}
+# as (x_t - sigma eps) / alpha, which is undefined at alpha_1 = 0 and amplifies
+# the error of eps by 1 / alpha close to it. Measured on the image model
+# (cosine schedule, 30 steps): digit accuracy 0.69 from t = 0.99, 0.84 from 0.98.
+T_START = {"v": 1.0, "x0": 1.0, "eps": 0.98}
 
 
 # [snippet:guided]

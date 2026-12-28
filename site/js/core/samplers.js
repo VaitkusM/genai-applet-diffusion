@@ -12,7 +12,7 @@ import { addNoise, toVelocity, toX0Eps } from './paths.js';
 
 // Sampling starts at t = 1, except for eps-prediction, where x_0 cannot be
 // recovered at alpha_1 = 0.
-export const T_START = { v: 1.0, x0: 1.0, eps: 0.99 };
+export const T_START = { v: 1.0, x0: 1.0, eps: 0.98 };
 
 /** Network prediction with classifier-free guidance. */
 export async function guided(model, x, t, cond = null, nullCond = null, guidance = 1.0) {
