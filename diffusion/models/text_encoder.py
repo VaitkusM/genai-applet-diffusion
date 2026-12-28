@@ -36,15 +36,20 @@ def tokenize(captions):
 # [/snippet]
 
 
+# [snippet:encoder_block]
 class EncoderBlock(nn.Module):
+    """One transformer block: self-attention, then an MLP, each applied to the
+    normalised input and added back to it (a residual connection)."""
+
     def __init__(self, dim, heads):
         super().__init__()
         self.norm1, self.attn = nn.LayerNorm(dim), Attention(dim, heads)
         self.norm2, self.mlp = nn.LayerNorm(dim), FeedForward(dim)
 
     def forward(self, x):
-        x = x + self.attn(self.norm1(x))
-        return x + self.mlp(self.norm2(x))
+        x = x + self.attn(self.norm1(x))  # every token reads from all tokens
+        return x + self.mlp(self.norm2(x))  # every token is processed on its own
+# [/snippet]
 
 
 # [snippet:text_encoder]

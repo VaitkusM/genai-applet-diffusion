@@ -67,6 +67,29 @@ async function createSession(file, backend) {
 }
 
 /**
+ * Load only the text encoder of a text-conditioned model. Cached. Returns
+ * { meta, encode(tokenRows), details(tokenRows) }; tokenRows is an array of
+ * B arrays of max_tokens token ids.
+ *   encode   -> Float32Array of the B contexts (max_tokens x dim each)
+ *   details  -> { context, embedded: { data, dims }, attention: { data, dims } }:
+ *               also the vectors entering the first block (B, L, dim) and the
+ *               self-attention weights of every block (B, depth, heads, L, L)
+ */
+export const loadTextEncoder = cached(async (name) => {
+  const manifest = await loadManifest();
+  const info = manifest.models[name];
+  if (!info?.files.encoder) throw new Error(`no text encoder for "${name}" in the manifest`);
+  const session = await exclusive(async () => createSession(info.files.encoder, await getBackend()));
+  const details = async (tokenRows) => {
+    const flat = BigInt64Array.from(tokenRows.flat(), (v) => BigInt(v));
+    const out = await exclusive(() => session.run({ tokens: new ort.Tensor('int64', flat, [tokenRows.length, manifest.meta.max_tokens]) }));
+    const pick = (tensor) => ({ data: tensor.data, dims: tensor.dims });
+    return { context: out.context.data, embedded: pick(out.embedded), attention: pick(out.attention) };
+  };
+  return { meta: manifest.meta, details, encode: async (tokenRows) => (await details(tokenRows)).context };
+});
+
+/**
  * Load a model by its name in the manifest (e.g. 'unet_label'). Cached.
  * Returns { name, info, meta, predict, encode?, attention }.
  */
@@ -76,7 +99,7 @@ export const loadModel = cached(async (name) => {
       if (!info) throw new Error(`no model "${name}" in the manifest`);
       const backend = await getBackend();
       const network = await exclusive(() => createSession(info.files.network, backend));
-      const encoder = info.files.encoder ? await exclusive(() => createSession(info.files.encoder, backend)) : null;
+      const encoder = info.files.encoder ? await loadTextEncoder(name) : null;
       const condName = { label: 'label', text: 'context', sketch: 'image' }[info.cond];
 
       const model = {
@@ -106,13 +129,6 @@ export const loadModel = cached(async (name) => {
           return out.out.data;
         },
       };
-      if (encoder) {
-        /** tokenRows: array of B arrays of max_tokens token ids. Returns the B contexts as one Float32Array. */
-        model.encode = async (tokenRows) => {
-          const flat = BigInt64Array.from(tokenRows.flat(), (v) => BigInt(v));
-          const out = await exclusive(() => encoder.run({ tokens: new ort.Tensor('int64', flat, [tokenRows.length, manifest.meta.max_tokens]) }));
-          return out.context.data;
-        };
-      }
+      if (encoder) model.encode = encoder.encode; // tokenRows: array of B arrays of max_tokens token ids -> the B contexts
       return model;
 });

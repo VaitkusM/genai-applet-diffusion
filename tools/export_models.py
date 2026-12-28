@@ -43,6 +43,23 @@ class TextNetwork(nn.Module):
         return out, torch.stack(maps).mean(dim=0)
 
 
+class TextEncoderDetails(nn.Module):
+    """The text encoder. Besides the context vectors it returns, for
+    visualisation, the self-attention weights of every block,
+    (B, depth, heads, L, L), and the vectors that enter the first block
+    (token embedding + position embedding), (B, L, dim)."""
+
+    def __init__(self, encoder):
+        super().__init__()
+        self.encoder = encoder
+
+    def forward(self, tokens):
+        context = self.encoder(tokens)
+        attention = torch.stack([block.attn.weights for block in self.encoder.blocks], dim=1)
+        embedded = self.encoder.token(tokens) + self.encoder.position
+        return context, attention, embedded
+
+
 def export_parts(name, model):
     """Split a model into the graphs to export: a list of (file stem, module, inputs dict, output names)."""
     cond = CONFIGS[name]["cond"]
@@ -61,7 +78,7 @@ def export_parts(name, model):
         n = network.num_patches
         select = lambda w: w[:, :, :n, n:]  # (B, heads, 64, 8)
     context = model.encoder(tokens).detach()
-    return [(f"{name}_encoder", model.encoder, dict(tokens=tokens), ["context"]),
+    return [(f"{name}_encoder", TextEncoderDetails(model.encoder), dict(tokens=tokens), ["context", "attention", "embedded"]),
             (name, TextNetwork(network, modules, select), dict(x=x, t=t, context=context), ["out", "attention"])]
 
 

@@ -1,8 +1,21 @@
 <h2>Conditioning on text</h2>
 <p>A text prompt is a sequence of variable content and length, and different words concern different parts of the image. It is therefore passed to the image network as a sequence of vectors, one per token, and not as a single vector.</p>
-<h3>From text to vectors</h3>
-<p>A tokenizer maps the prompt to integer ids, and a text encoder, a transformer, maps the ids to vectors. Self-attention in the encoder lets each vector depend on the other words of the prompt.</p>
+<h3>The text encoder, step by step</h3>
+<p>A text encoder turns a prompt into one vector per token, each describing its token in the context of the whole prompt. It works in four steps: split the text into tokens, look up a vector for each token, add information about its position, and let the tokens exchange information in a stack of transformer blocks.</p>
+<h3>1. Tokens</h3>
+<p>A tokenizer maps the text to a sequence of integers: the indices of its pieces in a fixed vocabulary. Here the pieces are whole words and the vocabulary has 24 of them; words outside it are skipped, and the sequence is filled up to a fixed length of 8 with a padding token. Tokenizers of production models split text into pieces of words from a vocabulary of tens of thousands, so that any string can be represented.</p>
+<gd-demo name="tokenizer"></gd-demo>
 <gd-code snippet="tokenize"></gd-code>
+<h3>2. Token and position embeddings</h3>
+<p>Each token id selects a row of a learned table, the token embedding: a vector of 128 numbers that stands for the word wherever it occurs. The transformer blocks that follow treat their input as a set and cannot tell the order of the tokens, so a second learned vector, one per position, is added. After this step “red” at position 2 and “red” at position 6 have nearly the same vector, and nothing yet says what the word refers to.</p>
+<h3>3. Transformer blocks</h3>
+<p>A block has two parts, each wrapped in a residual connection and preceded by a layer normalisation (see <a href="#network">Network</a> for these building blocks). In <em>self-attention</em> every token computes a weighted mean over all tokens of the prompt, with weights that depend on the content of both tokens; this is where “blue” can find out that it is followed by “background”. The MLP then processes each token separately. Stacking blocks repeats the exchange: our encoder has 2 blocks with 4 attention heads each, the text encoder of CLIP has 12 or more.</p>
+<gd-code snippet="encoder_block"></gd-code>
+<p>The matrix shows the attention weights of the trained encoder. Row $i$, column $j$ is how much token $i$ reads from token $j$; every row sums to one.</p>
+<gd-demo name="text-attention"></gd-demo>
+<h3>4. Contextual vectors</h3>
+<p>The output is again one vector per token, but each now depends on the whole prompt. The comparison below measures this with the cosine similarity between the token vectors of two prompts. Before the encoder, a word has almost the same vector in both prompts. After it, a colour word that describes the digit in one prompt and the background in the other has two clearly different vectors, while “seven”, which plays the same role in both, keeps its vector.</p>
+<gd-demo name="text-context"></gd-demo>
 <gd-code snippet="text_encoder"></gd-code>
 <p class="note">Production models use large pretrained encoders (CLIP, trained on image–caption pairs; T5, trained on text) and keep them frozen. Such an encoder has seen far more language than the captions of the diffusion training set contain. The captions of this page's dataset come from a grammar of 24 words (“a thick yellow seven on a blue background”), so a two-layer encoder trained together with the image model is sufficient.</p>
 <h3>Feeding the sequence to the image network</h3>

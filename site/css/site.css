@@ -350,3 +350,15 @@ details.code-details > summary:hover { color: var(--ink); }
 .arch-bar.attnblock rect:not(.arch-hit) { fill: color-mix(in srgb, var(--accent) 28%, var(--bg)); }
 .arch-bar.pool rect:not(.arch-hit), .arch-bar.upsample rect:not(.arch-hit), .arch-bar.concat rect:not(.arch-hit), .arch-bar.input rect:not(.arch-hit) { fill: var(--bg); }
 .arch-bar[aria-pressed="true"] text.arch-shape { fill: var(--ink); font-weight: 650; }
+
+/* text demos: token rows of the tokenizer, and token-by-token matrices */
+.tokens span.skipped { text-decoration: line-through; color: var(--ink-3); border-style: dashed; }
+.tokens span.pad { color: var(--ink-3); }
+.tokens span.used { background: color-mix(in srgb, var(--accent) 22%, var(--bg)); border-color: var(--accent); }
+.tokens span { padding: 0.1rem 0.35rem; }
+.matrix { display: grid; gap: 2px; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.matrix .head { color: var(--ink-2); padding-right: 0.5rem; text-align: right; white-space: nowrap; align-self: center; }
+.matrix .head.top { text-align: center; padding: 0 0 0.2rem; overflow: hidden; text-overflow: ellipsis; }
+.matrix .head.selected { color: var(--ink); font-weight: 600; }
+.matrix .cell { aspect-ratio: 1.6; display: flex; align-items: center; justify-content: center; border: 1px solid var(--rule); border-radius: 2px; color: var(--ink); }
+.matrix .cell.same { border-color: var(--ink); }
