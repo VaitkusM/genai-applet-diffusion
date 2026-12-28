@@ -120,10 +120,14 @@ class GdCode extends HTMLElement {
     if (!snippet) { console.error(`gd-code: unknown snippet "${name}"`); return; }
     const code = el('code', { class: 'language-python' });
     code.innerHTML = hljs.highlight(snippet.code, { language: 'python' }).value;
-    this.replaceChildren(el('div', { class: 'code' },
+    const listing = el('div', { class: 'code' },
       el('div', { class: 'code-head' },
         el('a', { href: `${REPOSITORY}/blob/main/${snippet.file}#L${snippet.line}`, target: '_blank', rel: 'noopener' }, snippet.file)),
-      el('pre', {}, code)));
+      el('pre', {}, code));
+    // collapsed: a long listing that is shown on request
+    this.replaceChildren(this.hasAttribute('collapsed')
+      ? el('details', { class: 'code-details' }, el('summary', {}, t('ui.show-listing', { name: `${snippet.file}` })), listing)
+      : listing);
   }
 }
 

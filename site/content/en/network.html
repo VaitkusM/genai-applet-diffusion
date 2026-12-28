@@ -1,5 +1,7 @@
 <h2>Network</h2>
 <p>The network maps a noisy input, a time and a condition to an output of the same shape as the input. It must combine information across the whole image, since at high noise only global structure is recoverable, and keep fine spatial detail, since at low noise the clean image differs from the input by little and the prediction must be accurate per pixel. Two families are in use: convolutional U-Nets and transformers.</p>
+<p>The diagram shows both architectures with the tensor shapes of the models on this page. Selecting a block shows what it does and its code.</p>
+<gd-demo name="architecture"></gd-demo>
 <h3>Time embedding</h3>
 <p>Both receive $t$ as a vector. The scalar is expanded into sines and cosines at geometrically spaced frequencies, as in the positional encoding of transformers, and passed through a small MLP. A class label, if present, is embedded and added to this vector.</p>
 <gd-code snippet="timestep_embedding"></gd-code>
@@ -9,14 +11,13 @@
 <gd-code snippet="resblock"></gd-code>
 <p>At low resolutions, where the number of positions is small, attention layers let every position read from every other position. In a text-conditioned model a second attention layer reads from the text tokens (see <a href="#text">Conditioning on text</a>).</p>
 <gd-code snippet="attnblock"></gd-code>
-<gd-code snippet="unet"></gd-code>
+<gd-code snippet="unet" collapsed></gd-code>
 <h3>Diffusion transformer</h3>
 <p>A diffusion transformer (DiT; Peebles and Xie, 2023) cuts the image into patches, maps each patch to a token, adds a position embedding and applies a stack of transformer blocks at a single resolution. A linear layer maps the tokens back to patches.</p>
 <gd-code snippet="patchify"></gd-code>
 <p>Conditioning uses adaptive layer normalisation: the conditioning vector sets the scale and shift of each normalisation layer and a gate on each residual branch. The gates are initialised to zero, so that every block starts as the identity; this stabilises training of deep stacks.</p>
 <gd-code snippet="ditblock"></gd-code>
-<gd-code snippet="dit"></gd-code>
-<gd-demo name="architecture"></gd-demo>
+<gd-code snippet="dit" collapsed></gd-code>
 <h3>Comparison</h3>
 <p>Both models below were trained on the same data with the same loss. At this size and training budget the U-Net gives the cleaner samples; the DiT, which works on 64 tokens of 4×4 pixels, costs about a third as much per evaluation. Convolutions build in locality and translation equivariance, which helps at small scale; transformers make fewer assumptions and have scaled better with data and parameters. Current large text-to-image and video models are transformers.</p>
 <gd-demo name="arch-compare"></gd-demo>

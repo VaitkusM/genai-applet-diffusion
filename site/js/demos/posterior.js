@@ -8,6 +8,7 @@ import { DATASETS_2D } from '../core/data2d.js';
 import { getSchedule } from '../core/paths.js';
 import { makeRng } from '../core/rng.js';
 import { t as tr } from '../i18n.js';
+import { mathSpan } from '../math.js';
 import { linspace, Plane } from '../plot.js';
 import { colors, onTheme } from '../theme.js';
 import { animate, button, checkbox, controls, el, legend, select, slider } from '../ui.js';
@@ -209,7 +210,7 @@ export default {
               onChange: (v) => { state.field = v; updateLegend(); draw(); } })),
           status),
         el('div', { class: 'panel' },
-          el('div', { class: 'status', style: 'margin-top:0' }, tr('demo.posterior.explain')),
+          el('div', { class: 'status', style: 'margin-top:0;white-space:normal' }, mathSpan(tr('demo.posterior.explain'))),
           key)));
 
     reseed();

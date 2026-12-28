@@ -79,7 +79,7 @@ export default {
           options: Object.keys(REGIONS).map((k) => [k, tr(`demo.inpaint.region.${k}`)]) }),
         select({ label: tr('opt.label'), value: String(state.label), onChange: (v) => { state.label = Number(v); },
           options: [['-1', tr('opt.label.same')], ...digitOptions()] }),
-        slider({ label: 'η', min: 0, max: 1, step: 0.1, value: state.eta, format: (v) => v.toFixed(1), onInput: (v) => { state.eta = v; } })),
+        slider({ label: tr('opt.eta'), min: 0, max: 1, step: 0.1, value: state.eta, format: (v) => v.toFixed(1), onInput: (v) => { state.eta = v; } })),
       runner.status);
     inputs();
     blank(results.canvases);

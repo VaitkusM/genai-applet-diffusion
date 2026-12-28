@@ -75,11 +75,11 @@ main { padding: 1rem 1.5rem 5rem; min-width: 0; max-width: 50rem; margin: 0 auto
 
 main.course { max-width: 66rem; padding: 0.2rem 1.5rem 5rem; margin: 0 auto; }
 main.course h1 { margin-top: 1.2rem; }
-main.course > .topic > p { max-width: 46rem; margin: 0.5rem 0; }
+main.course > .topic > p { max-width: 44rem; margin: 0.5rem 0; }
 .pipeline { margin: 1rem 0 0; border: 1px solid var(--rule); border-radius: 6px; }
-.pipeline figcaption { font-family: var(--sans); font-size: 0.8rem; font-weight: 600; padding: 0.4rem 0.8rem; border-bottom: 1px solid var(--rule); }
+.pipeline figcaption { font-family: var(--sans); font-size: 0.8rem; font-weight: 600; padding: 0.3rem 0.8rem; border-bottom: 1px solid var(--rule); }
 .pipeline-scroll { overflow-x: auto; padding: 0.5rem 0.6rem; }
-.pipeline-drawing { position: relative; width: 100%; min-width: 46rem; container-type: inline-size; font-family: var(--sans); }
+.pipeline-drawing { position: relative; width: 100%; min-width: 42rem; container-type: inline-size; font-family: var(--sans); }
 .pipeline-drawing > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pipeline-drawing .wire polyline { fill: none; stroke: var(--ink-3); stroke-width: 1.2; }
 .pipeline-drawing .wire.dashed polyline { stroke-dasharray: 4 3; }
@@ -111,8 +111,20 @@ main.course > .topic > p { max-width: 46rem; margin: 0.5rem 0; }
 #topics a.active { color: var(--bg); background: var(--accent); }
 #topics .group { color: var(--ink-3); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 0.3rem 0 0.9rem; }
 #topics .group:empty { padding: 0 0 0 0.9rem; }
+#topics .break { display: none; }
+@media (min-width: 60rem) { /* room for two rows: one per diagram */
+  #topics { flex-wrap: wrap; overflow: visible; row-gap: 0.15rem; }
+  #topics .break { display: block; flex-basis: 100%; height: 0; }
+  #topics .break + .group { padding-left: 0.5rem; }
+}
+@media (max-width: 40rem) { /* phones: the diagrams scroll sideways; fade the edges to show it */
+  .pipeline-drawing { min-width: 56rem; }
+  #topics, .pipeline-scroll { mask-image: linear-gradient(90deg, #000 calc(100% - 1.6rem), transparent); }
+  .code pre { font-size: 0.66rem; padding: 0.6rem; }
+}
 
-#panel { max-width: 50rem; min-height: 70vh; }
+#panel { max-width: 50rem; min-height: calc(100vh - 3rem); padding-top: 0.8rem; } /* tall enough for the bar to reach the top with any topic */
+#panel > section.topic { scroll-margin-top: 4.5rem; }
 #panel > section.topic > h2 { margin-top: 1.6rem; padding-top: 0; border-top: none; }
 #panel > section.topic:not([hidden]) ~ section.topic:not([hidden]) { margin-top: 4rem; border-top: 1px solid var(--rule); } /* ?view=all */
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 0.82rem; }
@@ -126,7 +138,7 @@ h2 { font-size: 1.4rem; margin: 4rem 0 0.8rem; padding-top: 1rem; border-top: 1p
 h3 { font-size: 1.05rem; margin: 2.2rem 0 0.5rem; }
 h2 .num { color: var(--ink-3); font-weight: 500; margin-right: 0.5rem; }
 p, ul, ol { margin: 0.8rem 0; }
-.topic > p, .topic > ul, .topic > ol, .topic > h3, .topic > .katex-display, .topic > table { max-width: 42rem; }
+.topic > p, .topic > ul, .topic > ol, .topic > h3, .topic > .katex-display, .topic > table { max-width: 44rem; }
 .lead { color: var(--ink-2); font-size: 1.05rem; }
 li { margin: 0.3rem 0; }
 code { font-family: var(--mono); font-size: 0.82em; background: var(--panel); padding: 0.08em 0.3em; border-radius: 3px; }
@@ -139,7 +151,7 @@ code { font-family: var(--mono); font-size: 0.82em; background: var(--panel); pa
 table.plain { border-collapse: collapse; font-family: var(--sans); font-size: 0.82rem; margin: 1.2rem 0; }
 table.plain th, table.plain td { text-align: left; padding: 0.35rem 1.1rem 0.35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.plain th { font-weight: 600; color: var(--ink-2); }
-.references { font-family: var(--sans); font-size: 0.82rem; padding-left: 1.2rem; }
+.references { font-family: var(--sans); font-size: 0.82rem; padding-left: 1.9rem; }
 .references li { margin: 0.5rem 0; }
 footer.site-footer { font-family: var(--sans); font-size: 0.78rem; color: var(--ink-2); border-top: 1px solid var(--rule); margin-top: 4rem; padding-top: 1rem; }
 
@@ -171,6 +183,7 @@ gd-code { display: block; margin: 1.3rem 0; }
 /* ----------------------------------------------------------------- demos */
 
 gd-demo { display: block; margin: 1.6rem 0; min-height: 18rem; } /* placeholder height before the demo mounts */
+gd-demo:has(> figure) { min-height: 0; }
 .demo { margin: 0; border: 1px solid var(--rule); border-radius: 6px; font-family: var(--sans); font-size: 0.8rem; background: var(--bg); }
 .demo > figcaption {
   display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
@@ -205,7 +218,7 @@ canvas.pixels { image-rendering: pixelated; image-rendering: crisp-edges; displa
 .controls button:hover:not(:disabled) { border-color: var(--ink-3); }
 .controls button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .controls button:disabled { opacity: 0.5; cursor: default; }
-.control input[type="range"] { width: 8.5rem; accent-color: var(--accent); }
+.control input[type="range"] { width: 7.5rem; accent-color: var(--accent); }
 .control input[type="checkbox"] { accent-color: var(--accent); }
 .status { color: var(--ink-2); margin-top: 0.6rem; min-height: 1.2em; font-variant-numeric: tabular-nums; white-space: pre-wrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; color: var(--ink-2); margin-top: 0.4rem; font-size: 0.74rem; }
@@ -277,3 +290,7 @@ svg.arch-sample { display: inline-block; vertical-align: middle; margin: 0 0.35e
 .tokens { display: flex; flex-wrap: wrap; gap: 3px; font-family: var(--mono); font-size: 0.78rem; }
 .tokens span { min-width: 1.6em; text-align: center; padding: 0.1rem 0; border: 1px solid var(--rule); border-radius: 3px; }
 .tokens span.dropped { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* A listing that starts closed: <gd-code snippet="..." collapsed> */
+details.code-details > summary { cursor: pointer; font-family: var(--sans); font-size: 0.8rem; color: var(--ink-2); margin-bottom: 0.4rem; }
+details.code-details > summary:hover { color: var(--ink); }

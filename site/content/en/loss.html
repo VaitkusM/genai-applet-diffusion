@@ -2,7 +2,7 @@
 <p>The loss is the mean squared error between the prediction and the target $y$ (one of the three described under <a href="#target">Prediction target</a>), with $x_0$ drawn from the data, $\eps$ from a Gaussian, and $t$ at random:</p>
 $$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \sigma_t \eps,\ t) - y \big\|^2 .$$
 <gd-code snippet="loss"></gd-code>
-<h3>Training loop</h3>
+<h3>Weight average and training loop</h3>
 <p>Sampling uses an exponential moving average of the weights, which varies less than the weights themselves.</p>
 <gd-code snippet="ema"></gd-code>
 <gd-code snippet="train_loop"></gd-code>

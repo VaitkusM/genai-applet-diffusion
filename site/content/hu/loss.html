@@ -2,7 +2,7 @@
 <p>A veszteség a predikció és az $y$ célérték (a <a href="#target">Célérték</a> részben leírt három egyike) közötti átlagos négyzetes hiba, ahol $x_0$ az adatokból, $\eps$ Gauss-eloszlásból származik, $t$ pedig véletlen:</p>
 $$\mathcal{L}(\theta) = \E_{x_0,\, \eps,\, t}\, \big\| f_\theta(\alpha_t x_0 + \sigma_t \eps,\ t) - y \big\|^2 .$$
 <gd-code snippet="loss"></gd-code>
-<h3>A tanítóciklus</h3>
+<h3>Súlyátlag és tanítóciklus</h3>
 <p>A mintavételezés a súlyok exponenciális mozgóátlagát használja, amely kevésbé ingadozik, mint maguk a súlyok.</p>
 <gd-code snippet="ema"></gd-code>
 <gd-code snippet="train_loop"></gd-code>

@@ -154,8 +154,11 @@ def test_selecting_blocks_switches_the_panel(browser, server):
     page.keyboard.press("Enter")
     page.wait_for_selector("#topic-network:not([hidden])")
     assert visible() == ["network"] and len(pressed()) == 2  # the network block appears in both diagrams
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")  # deep inside the long network panel
     page.click("#topic-network .pager a >> nth=1")  # "Next"
     page.wait_for_selector("#topic-target:not([hidden])")
+    heading = page.evaluate("document.querySelector('#topic-target h2').getBoundingClientRect().top")
+    assert 0 < heading < 200, heading  # the new panel starts at its heading, below the sticky bar
     page.go_back()
     page.wait_for_selector("#topic-network:not([hidden])")
     assert visible() == ["network"]

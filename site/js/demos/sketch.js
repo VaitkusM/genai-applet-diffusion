@@ -84,7 +84,7 @@ export default {
         button(tr('demo.sketch.clear'), () => { mask.fill(0); drawPad(); }),
         button(tr('demo.sketch.example'), () => { state.example += 7; loadExample(); runner.start(); }),
         button(tr('ui.new-noise'), () => { state.seed += 1; runner.start(); }),
-        slider({ label: tr('opt.guidance'), min: 0, max: 4, step: 0.25, value: state.guidance, format: (v) => v.toFixed(2), onInput: (v) => { state.guidance = v; } }),
+        slider({ label: tr('opt.guidance'), min: 0, max: 4, step: 0.5, value: state.guidance, format: (v) => v.toFixed(1), onInput: (v) => { state.guidance = v; } }),
         slider({ label: tr('opt.steps'), min: 5, max: 50, step: 1, value: state.steps, onInput: (v) => { state.steps = v; } })),
       runner.status);
     blank(results.canvases);

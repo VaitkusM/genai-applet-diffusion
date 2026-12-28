@@ -60,7 +60,7 @@ export default {
 
     const strip = (title, cells) => el('div', { class: 'panel' }, el('div', { class: 'panel-title' }, title),
       el('div', { class: 'image-grid', style: `grid-template-columns:repeat(${FRAMES + 1},minmax(0,1fr))` }, ...cells));
-    const eta = slider({ label: 'η', min: 0, max: 1, step: 0.05, value: state.eta, format: (v) => v.toFixed(2), onInput: (v) => { state.eta = v; } });
+    const eta = slider({ label: tr('opt.eta'), min: 0, max: 1, step: 0.05, value: state.eta, format: (v) => v.toFixed(2), onInput: (v) => { state.eta = v; } });
     const syncEta = () => { eta.input.disabled = state.sampler === 'heun'; };
     syncEta();
 

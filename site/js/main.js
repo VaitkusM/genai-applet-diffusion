@@ -60,6 +60,7 @@ async function main() {
   const chips = new Map(TOPICS.map((id) => [id, el('a', { href: `#${id}` }, t(`topic.${id}`))]));
   const bar = el('nav', { id: 'topics', 'aria-label': t('site.topics') });
   for (const id of TOPICS) {
+    if (id === 'init') bar.append(el('span', { class: 'break' })); // wide screens: the second row is the sampling diagram
     if (id in GROUPS) bar.append(el('span', { class: 'group' }, GROUPS[id] ? t(GROUPS[id]) : ''));
     bar.append(chips.get(id));
   }
@@ -86,23 +87,28 @@ async function main() {
     return loaded.get(id);
   };
 
-  let current = null;
-  async function select(id, scroll) {
-    if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`);
-    current = id;
+  function mark(id) {
     pipelines.forEach((p) => p.setSelected(id));
     chips.forEach((chip, key) => chip.classList.toggle('active', key === id));
     const chip = chips.get(id); // bring the chip into view inside the bar, without scrolling the page
     bar.scrollLeft = chip.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2;
+  }
+
+  let current = null;
+  async function select(id, scroll) {
+    if (location.hash !== `#${id}`) history.pushState(null, '', `#${id}`);
+    current = id;
+    mark(id);
     const section = await topicElement(id);
     if (current !== id) return; // another topic was selected while this one loaded
     if (showAll) {
-      if (scroll) section.scrollIntoView();
+      if (scroll) section.scrollIntoView(); // scroll-margin-top keeps the heading clear of the bar
       return;
     }
     if (!section.isConnected) panel.append(section);
     for (const child of panel.children) child.hidden = child !== section;
-    if (scroll) bar.scrollIntoView(); // the bar sticks to the top; the panel starts right below it
+    // Start of the panel right below the bar, wherever the reader was in the previous panel.
+    if (scroll) window.scrollTo({ top: panel.getBoundingClientRect().top + window.scrollY - bar.offsetHeight });
   }
 
   for (const chip of chips.values()) {
@@ -114,6 +120,12 @@ async function main() {
 
   if (showAll) panel.append(...await Promise.all(TOPICS.map(topicElement)));
   await select(topicFromHash(), location.hash.length > 1);
+  if (showAll) { // the highlighted block follows the section being read
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) mark(entry.target.dataset.topic);
+    }, { rootMargin: '-15% 0px -75% 0px' });
+    for (const section of panel.children) observer.observe(section);
+  }
   document.documentElement.dataset.ready = 'true';
 }
 

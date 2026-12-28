@@ -7,6 +7,6 @@
   <li><strong>Behaviour at the end points.</strong> At $t = 1$ the input is the noise itself, so an $\eps$-prediction carries no information about $x_0$, and recovering $\hat x_0 = (x_t - \sigma_t \hat\eps) / \alpha_t$ divides by zero. At $t = 0$ the same happens to an $x_0$-prediction and $\hat\eps$. For the linear and cosine schedules the velocity is well behaved at both ends. For the linear-β schedule $\dot\sigma_t$ diverges at $t = 0$, one reason why DDPM predicts $\eps$.</li>
 </ul>
 <p>Early steps have a blurry $\hat x_0$, the mean over many plausible images, and decide coarse structure. Late steps add detail.</p>
-<p>The samplers described under <a href="#step">Sampling step</a>, on images. The upper row is the state $x_t$, the lower row the estimate $\hat x_0$ computed from it.</p>
+<p>The demo runs the samplers described under <a href="#step">Sampling step</a> on images. The upper row is the state $x_t$, the lower row the estimate $\hat x_0$ computed from it.</p>
 <gd-demo name="sampling-image"></gd-demo>
 <p class="note">A model that predicts $\eps$ cannot take its first step at $t = 1$, where $\hat x_0$ is undefined. The code starts such models at $t = 0.99$; DDPM implementations do the equivalent by ending the forward process slightly before pure noise.</p>
